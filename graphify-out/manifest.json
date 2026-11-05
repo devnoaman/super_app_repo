@@ -24,9 +24,9 @@
     "semantic_hash": "e07862ac930ed4d8479185d52c6cc66d"
   },
   "apps/camera_mini_app/lib/main.dart": {
-    "mtime": 1793814888.5096724,
-    "seen": 1793814900.626158,
-    "ast_hash": "ffab5f7c4d294280ed09f53f4dc984b5",
+    "mtime": 1793815015.5643058,
+    "seen": 1793860188.4470558,
+    "ast_hash": "c8bb242da8481628bdaef6281c5e4f3b",
     "semantic_hash": ""
   },
   "apps/camera_mini_app/web/manifest.json": {
