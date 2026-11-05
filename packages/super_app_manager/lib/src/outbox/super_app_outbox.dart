@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -84,6 +85,9 @@ abstract final class SuperAppOutbox {
   static bool _listening = false;
   static Timer? _timer;
   static Future<void> _queue = Future.value();
+  static final Map<String, MiniAppEntity> _apps = {};
+  static const _maxRedirects = 5;
+  static const _redirectStatus = {301, 302, 303, 307, 308};
 
   /// Replays pending requests now and whenever the device reconnects.
   static void start() {
@@ -104,7 +108,15 @@ abstract final class SuperAppOutbox {
     _timer?.cancel();
     _timer = null;
     _queue = Future.value();
+    _apps.clear();
   }
+
+  static bool _schemeAllowed(Uri uri) =>
+      uri.scheme == 'https' || (kDebugMode && uri.scheme == 'http');
+
+  /// Same rules as enqueue: https (http in debug) and [allowUrl].
+  static bool _destinationAllowed(MiniAppEntity? miniApp, Uri uri) =>
+      uri.host.isNotEmpty && _schemeAllowed(uri) && allowUrl(miniApp, uri);
 
   static const _methods = {'POST', 'PUT', 'PATCH', 'DELETE', 'GET'};
 
@@ -115,10 +127,7 @@ abstract final class SuperAppOutbox {
     MiniAppEntity? miniApp,
   }) async {
     final uri = Uri.tryParse(request.url);
-    final schemeOk =
-        uri != null &&
-        (uri.scheme == 'https' || (kDebugMode && uri.scheme == 'http'));
-    if (!schemeOk || uri.host.isEmpty) {
+    if (uri == null || uri.host.isEmpty || !_schemeAllowed(uri)) {
       throw ShellException(
         ShellErrorCode.failed,
         'Outbox URLs must be absolute https URLs: ${request.url}',
@@ -130,6 +139,7 @@ abstract final class SuperAppOutbox {
         'This mini app may not queue requests to ${uri.host}',
       );
     }
+    if (miniApp != null) _apps[miniAppId] = miniApp;
     final method = request.method.toUpperCase();
     if (!_methods.contains(method)) {
       throw ShellException(
@@ -272,17 +282,7 @@ abstract final class SuperAppOutbox {
   static Future<OutboxItem> _send(http.Client client, OutboxEntry entry) async {
     final attempts = entry.item.attempts + 1;
     try {
-      // [allowUrl] approved only the queued URL, so a redirect elsewhere is
-      // refused rather than followed.
-      final request = http.Request(entry.item.method, Uri.parse(entry.item.url))
-        ..followRedirects = false
-        ..headers.addAll(entry.headers);
-      final body = entry.body;
-      if (body != null) request.body = body;
-      final response = await http.Response.fromStream(
-        await client.send(request),
-      ).timeout(limits.requestTimeout);
-
+      final response = await _exchange(client, entry);
       final status = response.statusCode;
       final responseBody = response.body.length > limits.maxResponseBodyChars
           ? response.body.substring(0, limits.maxResponseBodyChars)
@@ -327,9 +327,95 @@ abstract final class SuperAppOutbox {
         status: status,
         after: retryAfter == null ? null : Duration(seconds: retryAfter),
       );
+    } on _RedirectRefused catch (e) {
+      return entry.item.update(
+        status: OutboxStatus.failed,
+        updatedAt: clock(),
+        attempts: attempts,
+        lastError: e.toString(),
+        responseStatus: e.status,
+      );
     } catch (e) {
       return _retry(entry, attempts, '$e');
     }
+  }
+
+  /// Sends [entry], following redirects only after [allowUrl] and the
+  /// https/debug-http rules accept the next URL. The client's own redirect
+  /// following is off, so a disallowed Location is never requested.
+  static Future<http.Response> _exchange(
+    http.Client client,
+    OutboxEntry entry,
+  ) async {
+    var method = entry.item.method;
+    var url = Uri.parse(entry.item.url);
+    var headers = Map<String, String>.of(entry.headers);
+    var body = entry.body;
+    final app = _policyApp(entry);
+
+    for (var hop = 0; hop <= _maxRedirects; hop++) {
+      final request = http.Request(method, url)
+        ..followRedirects = false
+        ..headers.addAll(headers);
+      if (body != null) request.body = body;
+      final response = await http.Response.fromStream(
+        await client.send(request),
+      ).timeout(limits.requestTimeout);
+
+      final status = response.statusCode;
+      if (!_redirectStatus.contains(status)) return response;
+      if (hop == _maxRedirects) {
+        throw _RedirectRefused(status, response.headers['location']);
+      }
+
+      final location = response.headers['location'];
+      if (location == null || location.isEmpty) {
+        throw _RedirectRefused(status, null, reason: 'no Location');
+      }
+      final next = url.resolve(location);
+      if (!_destinationAllowed(app, next)) {
+        throw _RedirectRefused(status, next.toString());
+      }
+
+      if (status == 301 || status == 302 || status == 303) {
+        method = 'GET';
+        body = null;
+        headers.removeWhere((name, _) {
+          final n = name.toLowerCase();
+          return n == 'content-type' ||
+              n == 'content-length' ||
+              n == 'transfer-encoding';
+        });
+      }
+      if (next.host.toLowerCase() != url.host.toLowerCase() ||
+          next.scheme != url.scheme) {
+        headers.removeWhere((name, _) {
+          final n = name.toLowerCase();
+          return n == 'authorization' || n == 'cookie' || n == 'cookie2';
+        });
+      }
+      url = next;
+    }
+    throw const _RedirectRefused(0, null, reason: 'too many redirects');
+  }
+
+  /// Catalog entry from enqueue, or a stub whose url is the queued origin so
+  /// a process restart cannot fall through to `allowUrl(null, …)` (the
+  /// default policy treats null as "any host").
+  static MiniAppEntity? _policyApp(OutboxEntry entry) {
+    final cached = _apps[entry.miniAppId];
+    if (cached != null) return cached;
+    final queued = Uri.tryParse(entry.item.url);
+    if (queued == null || queued.host.isEmpty) return null;
+    return MiniAppEntity(
+      id: entry.miniAppId,
+      name: entry.miniAppId,
+      url: queued.origin,
+      version: '0',
+      requiredVersion: '0',
+      requiredPermissions: const [],
+      primaryColor: const Color(0x00000000),
+    );
   }
 
   static final _random = Random();
@@ -373,5 +459,22 @@ abstract final class SuperAppOutbox {
     final random = Random.secure();
     final bytes = List<int>.generate(12, (_) => random.nextInt(256));
     return base64Url.encode(bytes).replaceAll('=', '');
+  }
+}
+
+class _RedirectRefused implements Exception {
+  const _RedirectRefused(this.status, this.location, {this.reason});
+
+  final int status;
+  final String? location;
+  final String? reason;
+
+  @override
+  String toString() {
+    if (reason != null && location == null) {
+      return 'HTTP $status redirect refused ($reason)';
+    }
+    return 'HTTP $status redirect refused'
+        '${location == null ? '' : ' (to $location)'}';
   }
 }

@@ -166,7 +166,7 @@ void main() {
     );
   });
 
-  test('refuses redirects instead of following them', () async {
+  test('does not send to a disallowed redirect target', () async {
     final hosts = <String>[];
     SuperAppOutbox.clientFactory = () => MockClient((request) async {
       requests.add(request);
@@ -195,6 +195,37 @@ void main() {
         307,
         'HTTP 307 redirect refused (to https://evil.example.org/collect)',
       ),
+    );
+  });
+
+  test('follows a redirect to an allowed host', () async {
+    SuperAppOutbox.clientFactory = () => MockClient((request) async {
+      requests.add(request);
+      expect(request.followRedirects, isFalse);
+      if (request.url.path == '/a') {
+        return http.Response(
+          '',
+          307,
+          headers: {'location': 'https://api.events.example.com/b'},
+        );
+      }
+      expect(request.method, 'POST');
+      expect(request.body, '{"path":"/a"}');
+      return http.Response('redirected-ok', 201);
+    });
+
+    await enqueue('/a');
+    await SuperAppOutbox.flush(force: true);
+
+    expect(requests.map((r) => r.url.path), ['/a', '/b']);
+    expect(
+      requests.map((r) => r.url.host).toSet(),
+      {'api.events.example.com'},
+    );
+    final item = (await list()).single;
+    expect(
+      (item.status, item.responseStatus, item.responseBody),
+      (OutboxStatus.sent, 201, 'redirected-ok'),
     );
   });
 
@@ -237,6 +268,57 @@ void main() {
     expect(disallowedHits, 0);
     final item = (await SuperAppOutbox.storage.list()).single.item;
     expect((item.status, item.responseStatus), (OutboxStatus.failed, 307));
+  });
+
+  test('an allowed redirect is delivered to the next host', () async {
+    final destHits = <String>[];
+    final dest = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    dest.listen((request) async {
+      destHits.add(await utf8.decodeStream(request));
+      request.response
+        ..statusCode = 201
+        ..write('ok');
+      await request.response.close();
+    });
+    final origin = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    origin.listen((request) async {
+      await request.drain<void>();
+      request.response
+        ..statusCode = HttpStatus.temporaryRedirect
+        ..headers.set('location', 'http://127.0.0.1:${dest.port}/b');
+      await request.response.close();
+    });
+    addTearDown(() async {
+      await origin.close(force: true);
+      await dest.close(force: true);
+    });
+
+    SuperAppOutbox.clientFactory = http.Client.new;
+    SuperAppOutbox.allowUrl = (_, url) =>
+        url.host == '127.0.0.1' &&
+        (url.port == origin.port || url.port == dest.port);
+    await SuperAppOutbox.enqueue(
+      userId: 'u1',
+      miniAppId: 'events',
+      miniApp: events,
+      request: OutboxRequest(
+        url: 'http://127.0.0.1:${origin.port}/a',
+        method: 'POST',
+        body: '{"secret":1}',
+      ),
+    );
+    await SuperAppOutbox.flush(force: true);
+
+    expect(destHits, ['{"secret":1}']);
+    final item = (await SuperAppOutbox.storage.list()).single.item;
+    expect(
+      (item.status, item.responseStatus, item.responseBody),
+      (
+        OutboxStatus.sent,
+        201,
+        'ok',
+      ),
+    );
   });
 
   test('client errors fail without retrying', () async {
