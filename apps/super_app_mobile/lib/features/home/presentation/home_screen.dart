@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // import 'package:shared/shared.dart';
 import 'package:super_app_manager/super_app_manager.dart';
-import 'package:super_app_mobile/features/home/presentation/token.dart';
+import 'package:super_app_mobile/features/app_config/app_config_provider.dart';
 import 'package:super_app_mobile/features/home/providers/home_provider.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -37,7 +37,7 @@ class HomeScreen extends ConsumerWidget {
                       request.headers.contentType = ContentType.json;
                       request.write(
                         jsonEncode({
-                          "phone": "07903974013",
+                          "phone": "07711223344",
                           "password": "123456789",
                         }),
                       );
@@ -48,7 +48,9 @@ class HomeScreen extends ConsumerWidget {
                       final data = jsonDecode(responseBody);
 
                       if (data['status'] == 'success') {
-                        token = data['user']['token'];
+                        ref
+                            .read(appConfigProvider.notifier)
+                            .setExchangeToken(data['user']['token'] as String);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
@@ -59,8 +61,12 @@ class HomeScreen extends ConsumerWidget {
                       } else {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Failed to update token.'),
+                            SnackBar(
+                              content: Text(
+                                'Failed to update token '
+                                '(${response.statusCode}): '
+                                '${data['message'] ?? 'unknown error'}',
+                              ),
                             ),
                           );
                         }
@@ -147,48 +153,43 @@ class MiniAppEntityCard extends StatelessWidget {
   }
 }
 
-class MiniAppHost extends StatelessWidget {
+class MiniAppHost extends ConsumerWidget {
   const MiniAppHost({
     super.key,
     required this.miniApp,
+    this.initialRoute,
   });
 
   final MiniAppEntity miniApp;
+  final String? initialRoute;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SuperAppManagerUiScope(
+      ui: SuperAppManagerUi(
+        appBar: (context, bar) => _MiniAppHostBar(
+          appData: bar.miniApp,
+          isScrolled: bar.isScrolled,
+          onInfo: bar.showInfo,
+          onClose: bar.close,
+        ),
+        miniAppInfo: (context, info) => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => _MiniAppInfoSheet(appData: info.miniApp),
+        ),
+      ),
       child: MiniAppHostScreen(
         miniApp: miniApp,
-        config: AppConfig(
-          userId: '123456',
-          theme: 'light',
-          apiEndpoint: 'apiEndpoint',
-          deviceLocale: 'en',
-          topSafeArea: 16,
-          exchangeToken: token,
-        ),
+        initialRoute: initialRoute,
+        config: ref.watch(appConfigProvider),
         hostScreenType: HostScreenType.embedded,
         extendBodyBehindAppBar: true,
         onPageScrolled: (deltaX, deltaY) {
           print("deltaX: $deltaX, deltaY: $deltaY");
         },
-
-        appBarBuilder: (appData, context, isScrolled, onInfo) =>
-            _MiniAppHostBar(
-              appData: appData,
-              isScrolled: isScrolled,
-              onInfo: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (_) => _MiniAppInfoSheet(appData: appData),
-                );
-              },
-              onClose: () => Navigator.pop(context),
-            ),
 
         // unauthorizedScreenBuilder: (miniApp) {
         //   return Center(
@@ -425,6 +426,44 @@ class _InfoIconButton extends StatelessWidget {
 }
 
 // ─── Info bottom sheet ───────────────────────────────────────────────────────
+/// Edits [appConfigProvider]; open mini apps receive each change live.
+class _AppConfigControls extends ConsumerWidget {
+  const _AppConfigControls();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final config = ref.watch(appConfigProvider);
+    final notifier = ref.read(appConfigProvider.notifier);
+
+    return Column(
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.dark_mode_outlined),
+          title: const Text('Dark mode'),
+          value: config.isDark,
+          onChanged: (_) => notifier.toggleTheme(),
+        ),
+        Row(
+          children: [
+            const Icon(Icons.translate),
+            const SizedBox(width: 16),
+            const Expanded(child: Text('Language')),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'en', label: Text('EN')),
+                ButtonSegment(value: 'ar', label: Text('AR')),
+              ],
+              selected: {config.deviceLocale ?? 'en'},
+              onSelectionChanged: (value) => notifier.setLocale(value.first),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
 class _MiniAppInfoSheet extends StatelessWidget {
   const _MiniAppInfoSheet({required this.appData});
   final MiniAppEntity appData;
@@ -564,6 +603,10 @@ class _MiniAppInfoSheet extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
                   sliver: SliverList(
                     delegate: SliverChildListDelegate([
+                      const _SectionLabel('Shared Settings'),
+                      const SizedBox(height: 8),
+                      const _AppConfigControls(),
+                      const SizedBox(height: 24),
                       // stat cards row
                       Row(
                         children: [
@@ -792,6 +835,8 @@ class _PermissionChip extends StatelessWidget {
     if (p.contains('network') || p.contains('internet')) {
       return Icons.wifi_rounded;
     }
+    if (p.contains('draft')) return Icons.edit_note_rounded;
+    if (p.contains('outbox')) return Icons.outbox_rounded;
     return Icons.shield_rounded;
   }
 

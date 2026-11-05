@@ -28,6 +28,8 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Mini app link scheme; must match `deepLinkScheme` in lib/main.dart.
+        manifestPlaceholders["deepLinkScheme"] = "superapp"
     }
 
     buildTypes {

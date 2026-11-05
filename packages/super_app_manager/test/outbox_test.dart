@@ -1,0 +1,372 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:super_app_common/super_app_common.dart';
+import 'package:super_app_manager/super_app_manager.dart';
+
+MiniAppEntity _app(String id, {List<String> permissions = const ['outbox']}) =>
+    MiniAppEntity(
+      id: id,
+      name: id,
+      url: 'https://$id.example.com',
+      version: '1.0.0',
+      requiredVersion: '1.0.0',
+      requiredPermissions: permissions,
+      apiKey: 'key',
+      primaryColor: Colors.teal,
+    );
+
+Future<Res> _call<Req, Res>(
+  ShellCapability<Req, Res> capability,
+  Req request, {
+  required MiniAppEntity app,
+  String user = 'u1',
+}) async {
+  final response = await CapabilityRegistry.instance.dispatch(
+    jsonDecode(jsonEncode(ShellEnvelope.request(capability, request))),
+    ShellContext(
+      miniApp: app,
+      currentConfig: () =>
+          AppConfig(userId: user, apiEndpoint: ''),
+    ),
+    grantedPermissions: app.requiredPermissions.toSet(),
+  );
+  return ShellEnvelope.decodeResponse(
+    capability,
+    jsonDecode(jsonEncode(response)),
+  );
+}
+
+void main() {
+  final events = _app('events');
+  late DateTime now;
+  late List<http.Request> requests;
+  late List<http.Response Function(http.Request)> responses;
+
+  setUp(() {
+    SuperAppOutbox.debugReset();
+    SuperAppConnectivity.debugSetOnline(true);
+    SuperAppOutbox.storage = InMemoryOutboxStorage();
+    SuperAppOutbox.allowUrl = SuperAppOutbox.sameHostAsMiniApp;
+    now = DateTime(2026, 1, 1, 12);
+    SuperAppOutbox.clock = () => now;
+    requests = [];
+    responses = [];
+    SuperAppOutbox.clientFactory = () => MockClient((request) async {
+      requests.add(request);
+      return responses.isEmpty
+          ? http.Response('ok', 201)
+          : responses.removeAt(0)(request);
+    });
+  });
+
+  tearDown(SuperAppOutbox.debugReset);
+
+  Future<OutboxItem> enqueue(
+    String path, {
+    String? service,
+    String? id,
+    int? maxAttempts,
+    MiniAppEntity? app,
+    String user = 'u1',
+  }) async {
+    final item = await _call(
+      Capabilities.enqueueRequest,
+      OutboxRequest(
+        url: 'https://api.events.example.com$path',
+        headers: {'content-type': 'application/json'},
+        body: '{"path":"$path"}',
+        service: service,
+        id: id,
+        maxAttempts: maxAttempts,
+      ),
+      app: app ?? events,
+      user: user,
+    );
+    await SuperAppOutbox.flush();
+    return item;
+  }
+
+  Future<List<OutboxItem>> list({MiniAppEntity? app, String user = 'u1'}) =>
+      _call(Capabilities.listOutbox, null, app: app ?? events, user: user);
+
+  test('sends right away when online, with an idempotency key', () async {
+    final changes = <OutboxChange>[];
+    final sub = SuperAppOutbox.changes.listen(changes.add);
+
+    final queued = await enqueue('/feedback', id: 'fb-1');
+    expect(queued.status, OutboxStatus.pending);
+    await pumpEventQueue();
+
+    expect(requests.single.headers['Idempotency-Key'], 'fb-1');
+    expect(requests.single.body, '{"path":"/feedback"}');
+    final item = (await list()).single;
+    expect(
+      (item.status, item.responseStatus, item.attempts),
+      (
+        OutboxStatus.sent,
+        201,
+        1,
+      ),
+    );
+    expect(changes.single.item.id, 'fb-1');
+    expect((changes.single.userId, changes.single.miniAppId), ('u1', 'events'));
+    await sub.cancel();
+  });
+
+  test('waits while offline, sends once back online', () async {
+    SuperAppConnectivity.debugSetOnline(false);
+    await enqueue('/a');
+    expect(requests, isEmpty);
+    expect((await list()).single.status, OutboxStatus.pending);
+
+    SuperAppConnectivity.debugSetOnline(true);
+    await SuperAppOutbox.flush();
+    expect(requests, hasLength(1));
+    expect((await list()).single.status, OutboxStatus.sent);
+  });
+
+  test('retries server errors with backoff', () async {
+    responses.add((_) => http.Response('busy', 503));
+    await enqueue('/a');
+
+    var item = (await list()).single;
+    expect(
+      (item.status, item.attempts, item.lastError),
+      (
+        OutboxStatus.pending,
+        1,
+        'HTTP 503',
+      ),
+    );
+    expect(item.nextAttemptAt!.isAfter(now), isTrue);
+
+    await SuperAppOutbox.flush();
+    expect(requests, hasLength(1), reason: 'not due yet');
+
+    // Listed times are JSON (milliseconds); step past the stored one.
+    now = item.nextAttemptAt!.add(const Duration(seconds: 1));
+    await SuperAppOutbox.flush();
+    item = (await list()).single;
+    expect((item.status, item.attempts), (OutboxStatus.sent, 2));
+  });
+
+  test('honors Retry-After', () async {
+    responses.add(
+      (_) => http.Response('slow down', 429, headers: {'retry-after': '120'}),
+    );
+    await enqueue('/a');
+    expect(
+      (await list()).single.nextAttemptAt,
+      now.add(const Duration(seconds: 120)),
+    );
+  });
+
+  test('client errors fail without retrying', () async {
+    responses.add((_) => http.Response('{"error":"bad"}', 422));
+    await enqueue('/a');
+    final item = (await list()).single;
+    expect(
+      (item.status, item.responseStatus, item.responseBody),
+      (
+        OutboxStatus.failed,
+        422,
+        '{"error":"bad"}',
+      ),
+    );
+  });
+
+  test('gives up after maxAttempts', () async {
+    responses.addAll([
+      (_) => throw const SocketException('down'),
+      (_) => throw const SocketException('down'),
+    ]);
+    await enqueue('/a', maxAttempts: 2);
+    now = (await list()).single.nextAttemptAt!.add(const Duration(seconds: 1));
+    await SuperAppOutbox.flush();
+    final item = (await list()).single;
+    expect((item.status, item.attempts), (OutboxStatus.failed, 2));
+    expect(item.lastError, contains('down'));
+  });
+
+  test('keeps order within a service', () async {
+    SuperAppConnectivity.debugSetOnline(false);
+    await enqueue('/1', service: 'chat');
+    now = now.add(const Duration(milliseconds: 1));
+    await enqueue('/2', service: 'chat');
+    now = now.add(const Duration(milliseconds: 1));
+    await enqueue('/other', service: 'likes');
+
+    responses.add((_) => http.Response('busy', 503));
+    SuperAppConnectivity.debugSetOnline(true);
+    await SuperAppOutbox.flush();
+    expect(requests.map((r) => r.url.path), ['/1', '/other']);
+
+    now = now.add(const Duration(hours: 1));
+    await SuperAppOutbox.flush();
+    expect(requests.map((r) => r.url.path), ['/1', '/other', '/1', '/2']);
+  });
+
+  test('replacing a pending id keeps one item', () async {
+    SuperAppConnectivity.debugSetOnline(false);
+    await enqueue('/a', id: 'x');
+    await enqueue('/b', id: 'x');
+    final items = await list();
+    expect(items.single.url, endsWith('/b'));
+  });
+
+  test('only hosts the shell allows', () async {
+    await expectLater(
+      _call(
+        Capabilities.enqueueRequest,
+        const OutboxRequest(url: 'https://evil.example.org/steal'),
+        app: events,
+      ),
+      throwsA(
+        isA<ShellException>().having(
+          (e) => e.code,
+          'code',
+          ShellErrorCode.permissionDenied,
+        ),
+      ),
+    );
+
+    SuperAppOutbox.allowUrl = (app, url) => url.host == 'evil.example.org';
+    final item = await _call(
+      Capabilities.enqueueRequest,
+      const OutboxRequest(url: 'https://evil.example.org/fine'),
+      app: events,
+    );
+    expect(item.url, 'https://evil.example.org/fine');
+  });
+
+  test('needs the outbox permission', () async {
+    await expectLater(
+      _call(
+        Capabilities.listOutbox,
+        null,
+        app: _app('events', permissions: const []),
+      ),
+      throwsA(
+        isA<ShellException>().having(
+          (e) => e.code,
+          'code',
+          ShellErrorCode.permissionDenied,
+        ),
+      ),
+    );
+  });
+
+  test('scoped by user and mini app; remove and flush', () async {
+    SuperAppConnectivity.debugSetOnline(false);
+    final shop = _app('shop');
+    await enqueue('/a', id: 'a');
+    await enqueue('/b', id: 'b', user: 'u2');
+    await _call(
+      Capabilities.enqueueRequest,
+      const OutboxRequest(url: 'https://shop.example.com/c', id: 'c'),
+      app: shop,
+    );
+
+    expect((await list()).map((i) => i.id), ['a']);
+    expect((await list(user: 'u2')).map((i) => i.id), ['b']);
+    expect((await list(app: shop)).map((i) => i.id), ['c']);
+
+    expect(
+      await _call(Capabilities.removeOutboxItem, 'b', app: events),
+      isFalse,
+    );
+    expect(
+      await _call(Capabilities.removeOutboxItem, 'b', app: events, user: 'u2'),
+      isTrue,
+    );
+
+    // Reconnecting flushes once; the forced flush then retries early.
+    responses.addAll(
+      List.filled(4, (_) => http.Response('busy', 503)),
+    );
+    SuperAppConnectivity.debugSetOnline(true);
+    await SuperAppOutbox.flush();
+    final pending = await _call(Capabilities.flushOutbox, null, app: events);
+    expect(pending, 1);
+  });
+
+  group('SqliteOutboxStorage', () {
+    late Directory dir;
+    late SqliteOutboxStorage storage;
+
+    setUp(() async {
+      sqfliteFfiInit();
+      dir = await Directory.systemTemp.createTemp('outbox');
+      storage = SqliteOutboxStorage(
+        factory: databaseFactoryFfi,
+        path: '${dir.path}/outbox.db',
+      );
+    });
+
+    tearDown(() => dir.delete(recursive: true));
+
+    OutboxEntry entry(String id, OutboxStatus status, DateTime at) =>
+        OutboxEntry(
+          userId: 'u1',
+          miniAppId: 'events',
+          headers: const {'authorization': 'Bearer t'},
+          body: 'b-$id',
+          maxAttempts: 3,
+          item: OutboxItem(
+            id: id,
+            service: 'chat',
+            method: 'POST',
+            url: 'https://x/$id',
+            status: status,
+            attempts: 0,
+            createdAt: at,
+            updatedAt: at,
+          ),
+        );
+
+    test('round trips and filters', () async {
+      final t = DateTime(2026, 1, 1);
+      await storage.put(entry('a', OutboxStatus.pending, t));
+      await storage.put(
+        entry('b', OutboxStatus.sent, t.add(const Duration(minutes: 1))),
+      );
+
+      final a = await storage.get('u1', 'events', 'a');
+      expect(
+        (a!.body, a.headers['authorization'], a.maxAttempts),
+        (
+          'b-a',
+          'Bearer t',
+          3,
+        ),
+      );
+      expect(
+        (await storage.list(
+          status: OutboxStatus.pending,
+        )).map((e) => e.item.id),
+        ['a'],
+      );
+      expect((await storage.list(userId: 'u1')).map((e) => e.item.id), [
+        'a',
+        'b',
+      ]);
+      expect(await storage.countPending('u1', 'events'), 1);
+
+      expect(
+        await storage.clear(
+          status: OutboxStatus.sent,
+          updatedBefore: t.add(const Duration(hours: 1)),
+        ),
+        1,
+      );
+      expect(await storage.delete('u1', 'events', 'a'), isTrue);
+      expect(await storage.list(), isEmpty);
+    });
+  });
+}

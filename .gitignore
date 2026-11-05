@@ -6,3 +6,17 @@
 .vscode/
 *.iml
 pubspec.lock
+
+# local mini app dev config (holds tokens); copy from dev_config.example.json
+dev_config.json
+
+# graphify: commit graph.json + GRAPH_REPORT.md, regenerate the rest locally
+graphify-out/obsidian/
+graphify-out/cache/
+graphify-out/graph.html
+graphify-out/.graphify_*
+graphify-out/memory/
+graphify-out/reflections/
+
+# tool/pack_mini_app.sh output
+/build/

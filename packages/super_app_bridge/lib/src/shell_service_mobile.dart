@@ -1,31 +1,78 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:super_app_common/models/app_config.dart';
-import 'package:super_app_common/models/shell_event.dart';
+import 'package:super_app_common/super_app_common.dart';
 import 'package:super_app_manager/super_app_manager.dart';
 
 import 'shell_service_interface.dart';
 
-ShellService getShellService({required String apiKey}) =>
-    MobileShellService(apiKey: apiKey);
+ShellService getShellService({String? apiKey}) => MobileShellService();
 
-/// MOBILE implementation of the ShellService.
+ShellRuntime detectShellRuntime() => ShellRuntime.native;
+
+/// Shell for a mini app running natively on its own (no host).
 ///
-/// Uses [AppOperations] from `super_app_manager` to perform native actions directly.
-class MobileShellService implements ShellService {
+/// Capabilities run in-process through [CapabilityRegistry], using the same
+/// handlers and JSON envelopes the host uses for WebView mini apps.
+class MobileShellService extends ShellService {
   final _eventController = StreamController<ShellEvent>.broadcast();
   final _readyCompleter = Completer<void>();
+  final _config = ValueNotifier<AppConfig?>(null);
 
-  MobileShellService({required this.apiKey}) {
-    debugPrint("ShellService: Initializing with API key: $apiKey");
+  MobileShellService({
+    @Deprecated('Ignored: there is no host to check it') String? apiKey,
+    CapabilityRegistry? registry,
+  }) : _registry = registry ?? CapabilityRegistry.instance {
+    debugPrint("ShellService: Initializing (native)");
 
     // Mobile shell is ready immediately
     _readyCompleter.complete();
+    getConfiguration();
   }
-  final String apiKey;
+  final CapabilityRegistry _registry;
+
+  @override
+  ShellRuntime get runtime => ShellRuntime.native;
+
+  @override
+  Future<Res> invoke<Req, Res>(
+    ShellCapability<Req, Res> capability,
+    Req request,
+  ) async {
+    debugPrint("MobileShellService: invoke ${capability.name}");
+    // Round-trip through JSON so standalone runs exercise the same
+    // serialization as the WebView bridge.
+    final envelope = jsonDecode(
+      jsonEncode(ShellEnvelope.request(capability, request)),
+    );
+    final response = await _registry.dispatch(
+      envelope,
+      ShellContext(currentConfig: () => _config.value),
+    );
+    return ShellEnvelope.decodeResponse(
+      capability,
+      jsonDecode(jsonEncode(response)),
+    );
+  }
+
+  @override
+  ValueListenable<AppConfig?> get config => _config;
+
+  @override
+  bool get canDebugUpdateConfig => kDebugMode;
+
+  @override
+  void debugUpdateConfig(AppConfig Function(AppConfig current) update) {
+    final current = _config.value;
+    if (!kDebugMode || current == null) return;
+    _config.value = update(current);
+  }
 
   @override
   Stream<ShellEvent> get events => _eventController.stream;
+
+  @override
+  void emitEvent(ShellEvent event) => _eventController.add(event);
 
   @override
   Future<void> get isReady => _readyCompleter.future;
@@ -33,112 +80,24 @@ class MobileShellService implements ShellService {
   @override
   void dispose() {
     _eventController.close();
+    _config.dispose();
   }
 
-  // --- Outbound API Methods ---
-
   @override
+  // ignore: deprecated_member_use_from_same_package
   Future<void> verify() async {
-    // On mobile native, we trust the mini-app or verification is handled differently.
-    // For consistency with web, we could emit a success, but for now just no-op.
+    // No host to verify against when running standalone.
     debugPrint("MobileShellService: verify called (no-op)");
-  }
-
-  @override
-  Future<void> requestCamera() async {
-    try {
-      debugPrint("MobileShellService: requesting camera...");
-      final String? base64Image = await AppOperations.openCamera();
-      if (base64Image != null) {
-        _eventController.add(PictureTakenEvent(base64Image));
-      }
-    } catch (e) {
-      debugPrint("MobileShellService error: $e");
-      _eventController.add(ShellErrorEvent("Camera request failed", e));
-    }
-  }
-
-  @override
-  Future<void> requestScanner() async {
-    try {
-      debugPrint("MobileShellService: requesting scanner...");
-      final String? code = await AppOperations.openScanner();
-      if (code != null) {
-        _eventController.add(ScannerResultEvent(code));
-      }
-    } catch (e) {
-      debugPrint("MobileShellService error: $e");
-      _eventController.add(ShellErrorEvent("Scanner request failed", e));
-    }
-  }
-
-  @override
-  Future<void> requestLocation() async {
-    try {
-      debugPrint("MobileShellService: requesting location...");
-      final location = await AppOperations.getLocation();
-      if (location != null) {
-        _eventController.add(
-          LocationUpdateEvent(location.latitude, location.longitude),
-        );
-      }
-    } catch (e) {
-      debugPrint("MobileShellService error: $e");
-      _eventController.add(ShellErrorEvent("Location request failed", e));
-    }
   }
 
   @override
   Future<AppConfig?> getConfiguration() async {
     try {
       debugPrint("MobileShellService: requesting configuration...");
-      return await AppOperations.getConfiguration();
+      return _config.value = await AppOperations.getConfiguration();
     } catch (e) {
       debugPrint("MobileShellService error: $e");
       return null;
     }
   }
-
-  @override
-  Future<void> launchUri(Uri uri) async {
-    try {
-      debugPrint("MobileShellService: requesting uri...");
-      final location = await AppOperations.launchUri(uri);
-      if (location != null) {
-        _eventController.add(LaunchUriEvent(uri));
-      }
-    } catch (e) {
-      debugPrint("MobileShellService error: $e");
-      _eventController.add(ShellErrorEvent("Launch uri failed", e));
-    }
-  }
-
-  @override
-  Future<void> requestFileSave(String suggestedFileName, Uint8List data) {
-    // TODO: implement requestFileSave
-    throw UnimplementedError();
-  }
-
-  @override
-  Future<void> requestShare(
-    String text,
-    String? mimeType,
-    String? subject,
-    String? fileName,
-    Uint8List? file,
-  ) async {
-    try {
-      debugPrint("MobileShellService: requesting share...");
-      await AppOperations.share(text, mimeType, subject, fileName, file);
-    } catch (e) {
-      debugPrint("MobileShellService error: $e");
-      _eventController.add(ShellErrorEvent("Share request failed", e));
-    }
-  }
-
-  // @override
-  // Future<void> requestFileSave(String suggestedFileName, String data) {
-  //   // TODO: implement requestFileSave
-  //   throw UnimplementedError();
-  // }
 }

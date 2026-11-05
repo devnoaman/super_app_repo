@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:super_app_manager/src/l10n/super_app_manager_strings.dart';
 import 'package:super_app_manager/super_app_manager.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -23,6 +24,7 @@ class FailedToLoadMiniAppScreen extends StatefulWidget {
     required this.reason,
     this.onRetry,
     this.errorCode,
+    this.onReport,
   });
 
   final MiniAppEntity miniApp;
@@ -30,6 +32,10 @@ class FailedToLoadMiniAppScreen extends StatefulWidget {
 
   /// Called when user taps retry. If null the retry button is hidden.
   final VoidCallback? onRetry;
+
+  /// Sends a report and resolves `true` on success. If null the report
+  /// button is hidden.
+  final Future<bool> Function()? onReport;
 
   /// Optional raw error code to display (e.g. "ERR_CONNECTION_REFUSED").
   final String? errorCode;
@@ -138,28 +144,23 @@ class _FailedToLoadMiniAppScreenState extends State<FailedToLoadMiniAppScreen>
   };
 
   String get _headline => switch (widget.reason) {
-    MiniAppFailureReason.network => 'تعذّر الاتصال بالشبكة',
-    MiniAppFailureReason.timeout => 'انتهت مهلة الاتصال',
-    MiniAppFailureReason.serverError => 'خطأ في الخادم',
-    MiniAppFailureReason.notFound => 'التطبيق غير موجود',
-    MiniAppFailureReason.unknown => 'فشل تحميل التطبيق',
+    MiniAppFailureReason.network => context.samStrings.failedNetworkTitle,
+    MiniAppFailureReason.timeout => context.samStrings.failedTimeoutTitle,
+    MiniAppFailureReason.serverError => context.samStrings.failedServerTitle,
+    MiniAppFailureReason.notFound => context.samStrings.failedNotFoundTitle,
+    MiniAppFailureReason.unknown => context.samStrings.failedUnknownTitle,
   };
 
   String get _subtitle => switch (widget.reason) {
-    MiniAppFailureReason.network =>
-      'تعذّر الوصول إلى التطبيق\nتحقق من اتصالك بالإنترنت وأعد المحاولة',
-    MiniAppFailureReason.timeout =>
-      'استغرق التحميل وقتاً أطول من المتوقع\nيرجى المحاولة مرة أخرى',
-    MiniAppFailureReason.serverError =>
-      'واجه الخادم مشكلة أثناء المعالجة\nنعمل على إصلاحها في أقرب وقت',
-    MiniAppFailureReason.notFound =>
-      'لم يتم العثور على هذا التطبيق\nربما تم نقله أو حذفه',
-    MiniAppFailureReason.unknown =>
-      'حدث خطأ غير متوقع أثناء تحميل التطبيق\nيرجى المحاولة مرة أخرى',
+    MiniAppFailureReason.network => context.samStrings.failedNetworkMessage,
+    MiniAppFailureReason.timeout => context.samStrings.failedTimeoutMessage,
+    MiniAppFailureReason.serverError => context.samStrings.failedServerMessage,
+    MiniAppFailureReason.notFound => context.samStrings.failedNotFoundMessage,
+    MiniAppFailureReason.unknown => context.samStrings.failedUnknownMessage,
   };
 
   Color get _errorColor => switch (widget.reason) {
-    MiniAppFailureReason.network => const Color(0xFF3B8BD4),
+    MiniAppFailureReason.network => Color(0xFF3B8BD4),
     MiniAppFailureReason.timeout => Colors.orange,
     MiniAppFailureReason.serverError => Colors.red,
     MiniAppFailureReason.notFound => Colors.purple,
@@ -167,34 +168,54 @@ class _FailedToLoadMiniAppScreenState extends State<FailedToLoadMiniAppScreen>
   };
 
   List<_DiagnosticItem> get _diagnostics => switch (widget.reason) {
-    MiniAppFailureReason.network => const [
-      _DiagnosticItem(label: 'الاتصال بالإنترنت', status: false),
-      _DiagnosticItem(label: 'الوصول إلى الخادم', status: false),
-      _DiagnosticItem(label: 'إعدادات الشبكة', status: true),
+    MiniAppFailureReason.network => [
+      _DiagnosticItem(label: context.samStrings.diagInternet, status: false),
+      _DiagnosticItem(
+        label: context.samStrings.diagServerReachable,
+        status: false,
+      ),
+      _DiagnosticItem(
+        label: context.samStrings.diagNetworkSettings,
+        status: true,
+      ),
     ],
-    MiniAppFailureReason.timeout => const [
-      _DiagnosticItem(label: 'الاتصال بالإنترنت', status: true),
-      _DiagnosticItem(label: 'استجابة الخادم', status: false),
-      _DiagnosticItem(label: 'الموارد المحلية', status: true),
+    MiniAppFailureReason.timeout => [
+      _DiagnosticItem(label: context.samStrings.diagInternet, status: true),
+      _DiagnosticItem(
+        label: context.samStrings.diagServerResponse,
+        status: false,
+      ),
+      _DiagnosticItem(
+        label: context.samStrings.diagLocalResources,
+        status: true,
+      ),
     ],
-    MiniAppFailureReason.serverError => const [
-      _DiagnosticItem(label: 'الاتصال بالإنترنت', status: true),
-      _DiagnosticItem(label: 'حالة الخادم', status: false),
-      _DiagnosticItem(label: 'صحة البيانات', status: false),
+    MiniAppFailureReason.serverError => [
+      _DiagnosticItem(label: context.samStrings.diagInternet, status: true),
+      _DiagnosticItem(
+        label: context.samStrings.diagServerStatus,
+        status: false,
+      ),
+      _DiagnosticItem(
+        label: context.samStrings.diagDataIntegrity,
+        status: false,
+      ),
     ],
-    MiniAppFailureReason.notFound => const [
-      _DiagnosticItem(label: 'الاتصال بالإنترنت', status: true),
-      _DiagnosticItem(label: 'عنوان التطبيق', status: false),
-      _DiagnosticItem(label: 'صلاحية الوصول', status: true),
+    MiniAppFailureReason.notFound => [
+      _DiagnosticItem(label: context.samStrings.diagInternet, status: true),
+      _DiagnosticItem(label: context.samStrings.diagAppAddress, status: false),
+      _DiagnosticItem(label: context.samStrings.diagAccess, status: true),
     ],
-    MiniAppFailureReason.unknown => const [
-      _DiagnosticItem(label: 'الاتصال بالإنترنت', status: true),
-      _DiagnosticItem(label: 'حالة الخادم', status: true),
-      _DiagnosticItem(label: 'سبب الخطأ', status: false),
+    MiniAppFailureReason.unknown => [
+      _DiagnosticItem(label: context.samStrings.diagInternet, status: true),
+      _DiagnosticItem(label: context.samStrings.diagServerStatus, status: true),
+      _DiagnosticItem(label: context.samStrings.diagErrorCause, status: false),
     ],
   };
 
   // ── Retry handler ─────────────────────────────────────────────────────────
+
+  bool _reporting = false;
 
   Future<void> _onRetry() async {
     if (_retrying || widget.onRetry == null) return;
@@ -315,7 +336,7 @@ class _FailedToLoadMiniAppScreenState extends State<FailedToLoadMiniAppScreen>
                             // ── Retry CTA ────────────────────────
                             if (widget.onRetry != null) ...[
                               _PrimaryButton(
-                                label: 'إعادة المحاولة',
+                                label: context.samStrings.retry,
                                 icon: Iconsax.refresh,
                                 color: _accent,
                                 isLoading: _retrying,
@@ -326,22 +347,24 @@ class _FailedToLoadMiniAppScreenState extends State<FailedToLoadMiniAppScreen>
 
                             // ── Back CTA ─────────────────────────
                             _SecondaryButton(
-                              label: 'العودة',
+                              label: context.samStrings.back,
                               icon: Iconsax.arrow_left_1,
                               color: _accent,
                               isDark: isDark,
                               onTap: () => Navigator.of(context).pop(),
                             ),
-                            const SizedBox(height: 12),
 
                             // ── Report CTA ────────────────────────
-                            _SecondaryButton(
-                              label: 'إرسال بلاغ',
-                              icon: Iconsax.send_1,
-                              color: _errorColor,
-                              isDark: isDark,
-                              onTap: () => _showReportDialog(context),
-                            ),
+                            if (widget.onReport != null) ...[
+                              const SizedBox(height: 12),
+                              _SecondaryButton(
+                                label: context.samStrings.sendReport,
+                                icon: Iconsax.send_1,
+                                color: _errorColor,
+                                isDark: isDark,
+                                onTap: _onReport,
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -356,11 +379,28 @@ class _FailedToLoadMiniAppScreenState extends State<FailedToLoadMiniAppScreen>
     );
   }
 
-  void _showReportDialog(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => _ReportDialog(accent: _accent),
-    );
+  Future<void> _onReport() async {
+    if (_reporting) return;
+    _reporting = true;
+    bool sent;
+    try {
+      sent = await widget.onReport!();
+    } catch (_) {
+      sent = false;
+    } finally {
+      _reporting = false;
+    }
+    if (!mounted) return;
+    if (sent) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => _ReportDialog(accent: _accent),
+      );
+    } else {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(context.samStrings.reportFailed)),
+      );
+    }
   }
 }
 
@@ -639,7 +679,7 @@ class _AppInfoCard extends StatelessWidget {
               border: Border.all(color: errorColor.withOpacity(0.3)),
             ),
             child: Text(
-              'خطأ',
+              context.samStrings.errorBadge,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -712,7 +752,7 @@ class _DiagnosticsCard extends StatelessWidget {
               Icon(Iconsax.cpu, size: 16, color: accent),
               const SizedBox(width: 6),
               Text(
-                'تشخيص المشكلة',
+                context.samStrings.diagnosticsTitle,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
@@ -757,7 +797,9 @@ class _DiagnosticsCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    item.status ? 'يعمل' : 'فشل',
+                    item.status
+                        ? context.samStrings.diagnosticWorking
+                        : context.samStrings.diagnosticFailed,
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -783,7 +825,7 @@ class _DiagnosticsCard extends StatelessWidget {
           if (errorCode != null) ...[
             _InfoRow(
               icon: Iconsax.code,
-              label: 'كود الخطأ',
+              label: context.samStrings.errorCode,
               value: errorCode!,
               accent: accent,
               isDark: isDark,
@@ -808,7 +850,7 @@ class _DiagnosticsCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _hintText,
+                    _hintText(context),
                     style: TextStyle(
                       fontSize: 12,
                       color: isDark ? Colors.white60 : Colors.black54,
@@ -824,17 +866,12 @@ class _DiagnosticsCard extends StatelessWidget {
     );
   }
 
-  String get _hintText => switch (reason) {
-    MiniAppFailureReason.network =>
-      'تأكد من اتصالك بالإنترنت أو جرب الاتصال بشبكة مختلفة',
-    MiniAppFailureReason.timeout =>
-      'قد تكون الشبكة بطيئة، جرب مرة أخرى أو انتظر قليلاً',
-    MiniAppFailureReason.serverError =>
-      'المشكلة من طرف الخادم، يرجى إرسال بلاغ للمتابعة',
-    MiniAppFailureReason.notFound =>
-      'تواصل مع الدعم الفني للتحقق من صحة رابط التطبيق',
-    MiniAppFailureReason.unknown =>
-      'جرب إعادة المحاولة أو أرسل بلاغاً إذا استمرت المشكلة',
+  String _hintText(BuildContext context) => switch (reason) {
+    MiniAppFailureReason.network => context.samStrings.failedNetworkHint,
+    MiniAppFailureReason.timeout => context.samStrings.failedTimeoutHint,
+    MiniAppFailureReason.serverError => context.samStrings.failedServerHint,
+    MiniAppFailureReason.notFound => context.samStrings.failedNotFoundHint,
+    MiniAppFailureReason.unknown => context.samStrings.failedUnknownHint,
   };
 }
 
@@ -988,7 +1025,7 @@ class _PrimaryButtonState extends State<_PrimaryButton>
               ),
               const SizedBox(width: 10),
               Text(
-                widget.isLoading ? 'جارٍ المحاولة...' : widget.label,
+                widget.isLoading ? context.samStrings.retrying : widget.label,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
@@ -1170,7 +1207,7 @@ class _ReportDialog extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'تم إرسال البلاغ',
+              context.samStrings.reportSentTitle,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 17,
@@ -1179,7 +1216,7 @@ class _ReportDialog extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'تم إرسال البلاغ بنجاح.\nسنتحقق من المشكلة في أقرب وقت ممكن.',
+              context.samStrings.reportSentMessage,
               style: TextStyle(
                 fontSize: 13,
                 color: isDark ? Colors.white60 : Colors.black54,
@@ -1200,8 +1237,8 @@ class _ReportDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.center,
-                child: const Text(
-                  'موافق',
+                child: Text(
+                  context.samStrings.ok,
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,

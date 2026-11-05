@@ -1,7 +1,34 @@
 export './src/presentation/mini_app_host_screen.dart';
 export './src/mini_app_entity/mini_app_entity.dart';
 export './src/data/services/app_operations.dart';
+export './src/capabilities/capability_handler.dart';
+export './src/capabilities/capability_registry.dart';
+export './src/capabilities/shell_context.dart';
+export './src/capabilities/handlers/default_handlers.dart';
+export './src/deep_links/mini_app_deep_link.dart';
+export './src/host/super_app_host.dart';
+export './src/keep_alive/super_app_keep_alive.dart' show SuperAppKeepAlive;
+export './src/auth/super_app_auth.dart';
+export './src/auth/auth_consent_store.dart';
+export 'package:super_app_common/capabilities/auth.dart';
+export 'package:super_app_common/capabilities/shell_capability.dart'
+    show ShellException, ShellErrorCode;
+export './src/drafts/draft_storage.dart';
+export './src/drafts/sqlite_draft_storage.dart';
+export './src/drafts/super_app_drafts.dart';
+export './src/offline/mini_app_bundle_server.dart';
+export './src/offline/offline_bundle_store.dart';
+export './src/offline/super_app_connectivity.dart';
+export './src/offline/super_app_offline.dart';
+export './src/outbox/outbox_storage.dart';
+export './src/outbox/sqlite_outbox_storage.dart';
+export './src/outbox/super_app_outbox.dart';
 export './src/typedefs/host_screen_typedefs.dart';
+export './src/debug/bridge_debugger.dart' show BridgeDebugger;
+export './src/l10n/super_app_manager_strings.dart'
+    hide SuperAppManagerStringsContext;
+export './src/l10n/super_app_manager_strings_ar.dart';
+export './src/l10n/super_app_manager_strings_en.dart';
+export './src/ui/super_app_manager_ui.dart';
+export './src/models/mini_app_status.dart' show UnauthorizedReason;
 export 'package:super_app_common/models/app_config.dart';
-
-

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:super_app_manager/src/models/mini_app_status.dart';
+import 'package:super_app_manager/src/l10n/super_app_manager_strings.dart';
 import 'package:super_app_manager/super_app_manager.dart';
 
 class UnAuthorizedMiniAppScreen extends StatefulWidget {
@@ -10,9 +11,14 @@ class UnAuthorizedMiniAppScreen extends StatefulWidget {
     super.key,
     required this.miniApp,
     required this.reason,
+    this.onReport,
   });
   final MiniAppEntity miniApp;
   final UnauthorizedReason reason;
+
+  /// Sends a report and resolves `true` on success. If null the report
+  /// button is hidden.
+  final Future<bool> Function()? onReport;
 
   @override
   State<UnAuthorizedMiniAppScreen> createState() =>
@@ -91,15 +97,13 @@ class _UnAuthorizedMiniAppScreenState extends State<UnAuthorizedMiniAppScreen>
   };
 
   String get _headline => switch (widget.reason) {
-    UnauthorizedReason.apiKey => 'مفتاح غير صالح',
-    UnauthorizedReason.version => 'غير مصرح بالوصول',
+    UnauthorizedReason.apiKey => context.samStrings.unauthorizedApiKeyTitle,
+    UnauthorizedReason.version => context.samStrings.unauthorizedVersionTitle,
   };
 
   String get _subtitle => switch (widget.reason) {
-    UnauthorizedReason.apiKey =>
-      'لا يمكن تشغيل هذا التطبيق حالياً\nبسبب مشكلة في مصادقة المفتاح',
-    UnauthorizedReason.version =>
-      'لا يمكن تشغيل هذا التطبيق حالياً\nبسبب عدم التحقق من الإصدار',
+    UnauthorizedReason.apiKey => context.samStrings.unauthorizedApiKeyMessage,
+    UnauthorizedReason.version => context.samStrings.unauthorizedVersionMessage,
   };
 
   @override
@@ -203,21 +207,23 @@ class _UnAuthorizedMiniAppScreenState extends State<UnAuthorizedMiniAppScreen>
 
                             // ── Primary CTA ────────────────────────────
                             _PrimaryButton(
-                              label: 'عودة',
+                              label: context.samStrings.back,
                               icon: Iconsax.arrow_left_1,
                               color: _accent,
                               onTap: () => Navigator.of(context).pop(),
                             ),
-                            const SizedBox(height: 12),
 
                             // ── Secondary CTA ──────────────────────────
-                            _SecondaryButton(
-                              label: 'إرسال بلاغ',
-                              icon: Iconsax.send_1,
-                              color: _accent,
-                              isDark: isDark,
-                              onTap: () => _showReportDialog(context),
-                            ),
+                            if (widget.onReport != null) ...[
+                              const SizedBox(height: 12),
+                              _SecondaryButton(
+                                label: context.samStrings.sendReport,
+                                icon: Iconsax.send_1,
+                                color: _accent,
+                                isDark: isDark,
+                                onTap: _onReport,
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -232,11 +238,30 @@ class _UnAuthorizedMiniAppScreenState extends State<UnAuthorizedMiniAppScreen>
     );
   }
 
-  void _showReportDialog(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => _ReportDialog(accent: _accent),
-    );
+  bool _reporting = false;
+
+  Future<void> _onReport() async {
+    if (_reporting) return;
+    _reporting = true;
+    bool sent;
+    try {
+      sent = await widget.onReport!();
+    } catch (_) {
+      sent = false;
+    } finally {
+      _reporting = false;
+    }
+    if (!mounted) return;
+    if (sent) {
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => _ReportDialog(accent: _accent),
+      );
+    } else {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(context.samStrings.reportFailed)),
+      );
+    }
   }
 }
 
@@ -466,9 +491,9 @@ class _AppInfoCard extends StatelessWidget {
     UnauthorizedReason.version => Colors.orange,
   };
 
-  String get _badgeLabel => switch (reason) {
-    UnauthorizedReason.apiKey => 'خطأ مفتاح',
-    UnauthorizedReason.version => 'محظور',
+  String _badgeLabel(BuildContext context) => switch (reason) {
+    UnauthorizedReason.apiKey => context.samStrings.unauthorizedApiKeyBadge,
+    UnauthorizedReason.version => context.samStrings.unauthorizedVersionBadge,
   };
 
   @override
@@ -560,7 +585,7 @@ class _AppInfoCard extends StatelessWidget {
               border: Border.all(color: _badgeColor.withOpacity(0.3)),
             ),
             child: Text(
-              _badgeLabel,
+              _badgeLabel(context),
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -616,7 +641,7 @@ class _ApiKeyCard extends StatelessWidget {
               Icon(Iconsax.info_circle, size: 16, color: accent),
               const SizedBox(width: 6),
               Text(
-                'تفاصيل الخطأ',
+                context.samStrings.errorDetails,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
@@ -642,7 +667,7 @@ class _ApiKeyCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'مفتاح API غير صالح أو منتهي الصلاحية.\nيرجى التواصل مع مزود الخدمة.',
+                    context.samStrings.invalidApiKeyMessage,
                     style: TextStyle(
                       fontSize: 12,
                       color: isDark ? Colors.white60 : Colors.black54,
@@ -669,7 +694,7 @@ class _ApiKeyCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'تأكد من صلاحية مفتاح الاتصال وأعد المحاولة',
+                    context.samStrings.invalidApiKeyHint,
                     style: TextStyle(
                       fontSize: 12,
                       color: isDark ? Colors.white60 : Colors.black54,
@@ -735,7 +760,7 @@ class _VersionCard extends StatelessWidget {
               Icon(Iconsax.info_circle, size: 16, color: accent),
               const SizedBox(width: 6),
               Text(
-                'تفاصيل الإصدار',
+                context.samStrings.versionDetails,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
@@ -751,7 +776,7 @@ class _VersionCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _VersionTile(
-                  label: 'الإصدار الحالي',
+                  label: context.samStrings.currentVersion,
                   version: currentVersion,
                   icon: Iconsax.mobile,
                   color: Colors.orange,
@@ -768,7 +793,7 @@ class _VersionCard extends StatelessWidget {
               ),
               Expanded(
                 child: _VersionTile(
-                  label: 'الإصدار المطلوب',
+                  label: context.samStrings.requiredVersion,
                   version: requiredVersion,
                   icon: Iconsax.tick_circle,
                   color: Colors.green,
@@ -793,7 +818,7 @@ class _VersionCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'يرجى تحديث التطبيق للوصول إلى هذه الخدمة',
+                    context.samStrings.updateAppHint,
                     style: TextStyle(
                       fontSize: 12,
                       color: isDark ? Colors.white60 : Colors.black54,
@@ -1055,7 +1080,7 @@ class _ReportDialog extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'تم إرسال البلاغ',
+              context.samStrings.reportSentTitle,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 17,
@@ -1064,7 +1089,7 @@ class _ReportDialog extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              'تم إرسال البلاغ بنجاح.\nسنتحقق من المشكلة في أقرب وقت ممكن.',
+              context.samStrings.reportSentMessage,
               style: TextStyle(
                 fontSize: 13,
                 color: isDark ? Colors.white60 : Colors.black54,
@@ -1085,8 +1110,8 @@ class _ReportDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.center,
-                child: const Text(
-                  'موافق',
+                child: Text(
+                  context.samStrings.ok,
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,

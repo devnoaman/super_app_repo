@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:super_app_manager/src/l10n/super_app_manager_strings.dart';
 import 'package:super_app_manager/super_app_manager.dart';
 
 class LoadingMiniAppScreen extends StatefulWidget {
@@ -31,11 +32,20 @@ class _LoadingMiniAppScreenState extends State<LoadingMiniAppScreen>
   late final Animation<double> _spin;
 
   // Loading steps shown below the card
-  final List<_LoadStep> _steps = const [
-    _LoadStep(label: 'جارٍ التحقق من الهوية', icon: Iconsax.shield_tick),
-    _LoadStep(label: 'جارٍ تحميل الموارد', icon: Iconsax.document_download),
-    _LoadStep(label: 'جارٍ تهيئة البيئة', icon: Iconsax.setting_2),
-    _LoadStep(label: 'جارٍ الاتصال بالخادم', icon: Iconsax.wifi),
+  List<_LoadStep> get _steps => [
+    _LoadStep(
+      label: context.samStrings.loadingStepIdentity,
+      icon: Iconsax.shield_tick,
+    ),
+    _LoadStep(
+      label: context.samStrings.loadingStepResources,
+      icon: Iconsax.document_download,
+    ),
+    _LoadStep(
+      label: context.samStrings.loadingStepEnvironment,
+      icon: Iconsax.setting_2,
+    ),
+    _LoadStep(label: context.samStrings.loadingStepServer, icon: Iconsax.wifi),
   ];
 
   int _activeStep = 0;
@@ -507,7 +517,7 @@ class _AnimatedDotsLabel extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              'جارٍ التحميل',
+              context.samStrings.loading,
               style: TextStyle(
                 fontSize: 14,
                 color: isDark ? Colors.white54 : Colors.black45,
@@ -657,7 +667,7 @@ class _AppInfoCard extends StatelessWidget {
               border: Border.all(color: accent.withOpacity(0.3)),
             ),
             child: Text(
-              'تحميل',
+              context.samStrings.loadingBadge,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -789,7 +799,7 @@ class _ProgressCard extends StatelessWidget {
               Icon(Iconsax.refresh, size: 16, color: accent),
               const SizedBox(width: 6),
               Text(
-                'تقدم التحميل',
+                context.samStrings.loadingProgress,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,

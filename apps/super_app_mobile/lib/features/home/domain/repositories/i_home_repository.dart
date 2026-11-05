@@ -14,29 +14,7 @@ class HomeRepositoryImpl implements IHomeRepository {
     await Future.delayed(const Duration(seconds: 1));
 
     return [
-      MiniAppEntity(
-        id: 'أحداث',
-        name: 'أحداث',
-        version: '1.0.0',
-        requiredVersion: '1.0.0',
-        logoUrl: 'https://eu.ui-avatars.com/api/?name=Gudea+Events&size=250',
-        description: 'احداث متنوعة تقدمها لكم Gudea',
-        url: Platform.isAndroid
-            ? "http://10.0.2.2:55414/"
-            : "http://localhost:55414/",
-        primaryColor: Color(0xff007A3D),
-        requiredPermissions: [
-          'camera',
-          'storage',
-          'scan',
-          'location',
-          'uri',
-          'fileSave',
-          'share',
-        ],
-        apiKey: 'apiKey',
-        // apiKey: 'super-secret-key-123',
-      ),
+      if (_devMiniApp() case final devMiniApp?) devMiniApp,
       MiniAppEntity(
         id: 'احداث ويب',
         name: 'أحداث',
@@ -55,8 +33,6 @@ class HomeRepositoryImpl implements IHomeRepository {
           'fileSave',
           'share',
         ],
-        apiKey: 'apiKey',
-        // apiKey: 'super-secret-key-123',
       ),
       MiniAppEntity(
         id: 'Dummy Mini App',
@@ -76,9 +52,61 @@ class HomeRepositoryImpl implements IHomeRepository {
           'fileSave',
           'share',
         ],
-        // apiKey: 'super-secret-key-123',
-        apiKey: 'apiKey',
       ),
     ];
+  }
+
+  /// A locally served mini app under development, enabled with
+  /// `--dart-define=DEV_MINI_APP_URL=http://localhost:55414`
+  /// (see `tool/dev_mini_app.sh`).
+  MiniAppEntity? _devMiniApp() {
+    const devUrl = String.fromEnvironment('DEV_MINI_APP_URL');
+    if (devUrl.isEmpty) return null;
+    // Kept as localhost on Android too (forwarded with `adb reverse`): over
+    // http only localhost is a secure context, and the emulator's 10.0.2.2
+    // route is too slow for a debug build's ~1,000 module requests.
+    final uri = Uri.parse(devUrl);
+
+    return MiniAppEntity(
+      id: 'dev-mini-app',
+      name: 'Dev mini app',
+      version: '0.0.0-dev',
+      requiredVersion: '0.0.0',
+      logoUrl: 'https://eu.ui-avatars.com/api/?name=Dev&size=250',
+      description: uri.toString(),
+      url: uri.toString(),
+      primaryColor: const Color(0xff5E35B1),
+      requiredPermissions: [
+        'camera',
+        'storage',
+        'scan',
+        'location',
+        'uri',
+        'fileSave',
+        'share',
+        'drafts',
+        'outbox',
+        'auth',
+      ],
+      authScopes: ['profile', 'phone'],
+      offline: _devBundle(),
+    );
+  }
+
+  /// A bundle from `tool/pack_mini_app.sh`, set with the
+  /// `DEV_MINI_APP_BUNDLE_*` defines it prints.
+  OfflineBundle? _devBundle() {
+    const url = String.fromEnvironment('DEV_MINI_APP_BUNDLE_URL');
+    if (url.isEmpty) return null;
+    var uri = Uri.parse(url);
+    if (Platform.isAndroid &&
+        (uri.host == 'localhost' || uri.host == '127.0.0.1')) {
+      uri = uri.replace(host: '10.0.2.2');
+    }
+    return OfflineBundle(
+      url: uri.toString(),
+      version: const String.fromEnvironment('DEV_MINI_APP_BUNDLE_VERSION'),
+      sha256: const String.fromEnvironment('DEV_MINI_APP_BUNDLE_SHA256'),
+    );
   }
 }

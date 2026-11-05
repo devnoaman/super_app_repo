@@ -124,7 +124,8 @@ melos run build_runner
 - Never import app-specific packages across apps
 
 ### State Management
-- Super App uses **Riverpod** (flutter_riverpod, flutter_hooks)
+- The demo Super App (`super_app_mobile`) uses **Riverpod** (flutter_riverpod)
+- `super_app_manager` has no state-management dependency (plain `State`, `ValueNotifier` and static classes), so hosts can use any; don't add one
 - Mini Apps: flexible (can use Riverpod, Provider, or simple setState)
 - Both use `freezed` for models to ensure immutability
 

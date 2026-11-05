@@ -12,10 +12,36 @@
       "args": []
     },
     {
+      "name": "super_app_mobile (dev mini app)",
+      "cwd": "apps/super_app_mobile",
+      "request": "launch",
+      "type": "dart",
+      "preLaunchTask": "adb reverse 55414",
+      "args": ["--dart-define=DEV_MINI_APP_URL=http://localhost:55414"]
+    },
+    {
       "name": "camera app",
       "cwd": "apps/camera_mini_app",
       "request": "launch",
-      "type": "dart"
+      "type": "dart",
+      "args": ["--dart-define-from-file=dev_config.json"]
+    },
+    {
+      "name": "camera app (native, dev config)",
+      "cwd": "apps/camera_mini_app",
+      "request": "launch",
+      "type": "dart",
+      "args": ["--dart-define-from-file=dev_config.json"]
+    },
+    {
+      "name": "camera app (web-server 55414)",
+      "cwd": "apps/camera_mini_app",
+      "request": "launch",
+      "type": "dart",
+      // The editor opens --web-launch-url in a browser. A browser tab running
+      // the app keeps hot reload from reaching the Super App's WebView, so
+      // open a static file instead.
+      "args": ["-d", "web-server", "--web-port", "55414", "--web-hostname", "0.0.0.0", "--web-launch-url", "http://localhost:55414/favicon.png"]
     },
     {
       "name": "camera app (Chrome 55414)",
@@ -37,6 +63,16 @@
       "request": "launch",
       "type": "dart",
       "flutterMode": "release"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Mini app + Host",
+      "configurations": [
+        "camera app (web-server 55414)",
+        "super_app_mobile (dev mini app)"
+      ],
+      "stopAll": true
     }
   ]
 }

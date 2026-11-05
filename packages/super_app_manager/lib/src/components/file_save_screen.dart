@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:super_app_manager/src/l10n/super_app_manager_strings.dart';
+
+import '../utils/app_files.dart';
 
 class FileSaveScreen extends StatefulWidget {
   const FileSaveScreen({
@@ -162,43 +164,14 @@ class _FileSaveScreenState extends State<FileSaveScreen>
     setState(() => _saveState = _SaveState.saving);
 
     try {
-      // ── Insert your actual save logic here ───────────────────────────────
-      // e.g. using path_provider + permission_handler:
-      //
-      // final dir = await getExternalStorageDirectory();
-      // final file = File('${dir!.path}/${_nameController.text}');
-      // var r = await file.writeAsBytes(widget.data.readAsBytesSync());
-      // print(r.path);
-      Directory? baseDir;
-      if (Platform.isAndroid) {
-        // Standard path: /storage/emulated/0/YourAppName
-        baseDir = await getApplicationDocumentsDirectory();
-
-        // Note: Requires manage_external_storage or specific media permissions on Android 11+
-        baseDir = Directory('${baseDir.path}/files');
-      } else if (Platform.isIOS) {
-        // On iOS, we stay inside the sandbox but make it visible to the 'Files' app
-        baseDir = await getApplicationDocumentsDirectory();
-        // Optional: Create a subfolder if you want
-        baseDir = Directory('${baseDir.path}/files');
-      }
-      // await file.writeAsBytes(base64Decode());
-      // ─────────────────────────────────────────────────────────────────────
-      if (baseDir != null && !await baseDir.exists()) {
-        await baseDir.create(recursive: true);
-      }
-
-      final file = File('${baseDir!.path}/${_nameController.text}');
-      await file.writeAsBytes(widget.data.readAsBytesSync());
-      //   // Simulated async save
-      //   await Future.delayed(const Duration(milliseconds: 1800));
+      await saveToAppFiles(_nameController.text, widget.data.readAsBytesSync());
 
       if (!mounted) return;
       setState(() => _saveState = _SaveState.done);
 
       //   await Future.delayed(const Duration(milliseconds: 800));
       //   if (!mounted) return;
-      Navigator.of(context).pop(); // return true = saved
+      Navigator.of(context).pop(true);
     } catch (e) {
       debugPrint("Error saving file: $e");
       if (!mounted) return;
@@ -271,7 +244,7 @@ class _FileSaveScreenState extends State<FileSaveScreen>
 
                             // ── Headline ─────────────────────────
                             Text(
-                              'حفظ الملف',
+                              context.samStrings.saveFile,
                               style: theme.textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.5,
@@ -281,7 +254,7 @@ class _FileSaveScreenState extends State<FileSaveScreen>
                             ),
                             const SizedBox(height: 10),
                             Text(
-                              'راجع تفاصيل الملف واختر مكان الحفظ',
+                              context.samStrings.saveFileSubtitle,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: isDark ? Colors.white60 : Colors.black54,
                                 height: 1.6,
@@ -319,11 +292,11 @@ class _FileSaveScreenState extends State<FileSaveScreen>
 
                             // ── Cancel ────────────────────────────
                             _SecondaryButton(
-                              label: 'إلغاء',
+                              label: context.samStrings.cancel,
                               icon: Iconsax.close_circle,
                               color: _accent,
                               isDark: isDark,
-                              onTap: () => Navigator.of(widget.ctx).pop(),
+                              onTap: () => Navigator.of(widget.ctx).pop(false),
                             ),
                           ],
                         ),
@@ -700,7 +673,7 @@ class _FileInfoCard extends StatelessWidget {
               border: Border.all(color: accent.withOpacity(0.3)),
             ),
             child: Text(
-              'وارد',
+              context.samStrings.incomingFile,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
@@ -801,7 +774,7 @@ class _RenameCard extends StatelessWidget {
               Icon(Iconsax.edit_2, size: 16, color: accent),
               const SizedBox(width: 6),
               Text(
-                'اسم الملف',
+                context.samStrings.fileName,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
@@ -822,7 +795,7 @@ class _RenameCard extends StatelessWidget {
               color: isDark ? Colors.white : Colors.black87,
             ),
             decoration: InputDecoration(
-              hintText: 'أدخل اسم الملف',
+              hintText: context.samStrings.fileNameHint,
               hintStyle: TextStyle(
                 color: isDark ? Colors.white30 : Colors.black26,
                 fontSize: 14,
@@ -880,7 +853,7 @@ class _RenameCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'يمكنك تغيير اسم الملف قبل الحفظ',
+                    context.samStrings.fileNameTip,
                     style: TextStyle(
                       fontSize: 12,
                       color: isDark ? Colors.white60 : Colors.black54,
@@ -940,10 +913,10 @@ class _PrimaryButtonState extends State<_PrimaryButton>
   }
 
   String get _label => switch (widget.saveState) {
-    _SaveState.saving => 'جارٍ الحفظ...',
-    _SaveState.done => 'تم الحفظ',
-    _SaveState.error => 'حدث خطأ',
-    _SaveState.idle => 'حفظ الملف',
+    _SaveState.saving => context.samStrings.saving,
+    _SaveState.done => context.samStrings.saved,
+    _SaveState.error => context.samStrings.saveFailed,
+    _SaveState.idle => context.samStrings.saveFile,
   };
 
   IconData get _icon => switch (widget.saveState) {

@@ -7,30 +7,31 @@ import 'package:flutter_animate/flutter_animate.dart'
 import 'package:flutter_hooks/flutter_hooks.dart';
 
 // import 'package:gudea/views/scanner/provider/scanner_provider.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:lottie/lottie.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:super_app_manager/src/components/action_button.dart';
+import 'package:super_app_manager/src/components/qr_tips_dialog.dart';
+import 'package:super_app_manager/src/l10n/super_app_manager_strings.dart';
 import 'package:super_app_manager/src/utils/extentions.dart';
 
-class QrHandleScreen extends HookConsumerWidget {
+class QrHandleScreen extends HookWidget {
   const QrHandleScreen({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Container(child: const CheckQrView());
   }
 }
 
-class CheckQrView extends StatefulHookConsumerWidget {
+class CheckQrView extends StatefulHookWidget {
   const CheckQrView({super.key});
 
   @override
-  ConsumerState<CheckQrView> createState() => _CheckQrViewState();
+  State<CheckQrView> createState() => _CheckQrViewState();
 }
 
-class _CheckQrViewState extends ConsumerState<CheckQrView>
+class _CheckQrViewState extends State<CheckQrView>
     with WidgetsBindingObserver {
   MobileScannerController? controller;
   Barcode? _barcode;
@@ -373,7 +374,7 @@ class _CheckQrViewState extends ConsumerState<CheckQrView>
                                 context,
                                 exception,
                               ) {
-                                return const Text('err');
+                                return Text(context.samStrings.cameraError);
                               },
                         ),
                       ),
@@ -414,7 +415,7 @@ class _CheckQrViewState extends ConsumerState<CheckQrView>
             SizedBox(
               width: context.width * .6,
               child: Text(
-                'وجه الكاميرا الى رمز الاستجابة السريع ',
+                context.samStrings.qrPointCamera,
                 textAlign: TextAlign.center,
                 style: context.textTheme.bodyLarge!.copyWith(
                   fontWeight: FontWeight.bold,
@@ -427,12 +428,7 @@ class _CheckQrViewState extends ConsumerState<CheckQrView>
                 Iconsax.message_question,
                 color: context.theme.colorScheme.secondary,
               ),
-              onPressed: () {
-                // showDialog(
-                //   context: context,
-                //   builder: (context) => const HowToUseDialog(),
-                // );
-              },
+              onPressed: () => showQrTipsDialog(context),
               style: ButtonStyle(
                 backgroundColor: WidgetStatePropertyAll(
                   context.theme.colorScheme.secondary.withValues(alpha: .2),
@@ -443,7 +439,7 @@ class _CheckQrViewState extends ConsumerState<CheckQrView>
               ),
               label: Text(
                 // 'هل تعاني من مشكلة في القراءة؟',
-                'كيفية استخدام الماسح',
+                context.samStrings.qrHowToUse,
               ),
             ),
             // Spacer(),

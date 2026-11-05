@@ -1,0 +1,36 @@
+# Build output and deploy artifacts
+**/.firebase/
+**/build/
+**/.dart_tool/
+.history/
+.idea/
+.vscode/
+
+# Flutter desktop/web platform boilerplate
+**/linux/
+**/windows/
+**/macos/
+**/web/icons/
+**/Assets.xcassets/
+**/RunnerTests/
+**/*.gradle.kts
+**/CMakeLists.txt
+
+# Generated code
+**/*.freezed.dart
+**/*.g.dart
+**/generated_plugin_registrant.*
+**/GeneratedPluginRegistrant.*
+
+# Binary assets and noise
+**/*.png
+**/assets/lottie/
+**/analysis_options.yaml
+**/pubspec.lock
+**/CHANGELOG.md
+**/LaunchImage.imageset/
+com.json
+email.md
+
+# graphify outputs
+graphify-out/

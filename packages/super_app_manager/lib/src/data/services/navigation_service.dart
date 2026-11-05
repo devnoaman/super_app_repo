@@ -1,3 +1,4 @@
+import 'package:super_app_manager/src/l10n/super_app_manager_strings.dart';
 import 'package:flutter/material.dart';
 
 // A typedef for our QR scanner function for clean, readable code.
@@ -21,19 +22,19 @@ class NavigationService {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          title: const Text('QR Scanner'),
+          title: Text(context.samStrings.qrScanner),
           content: const Text(
             'Imagine a camera view here. We will simulate a successful scan.',
           ),
           actions: <Widget>[
             TextButton(
-              child: const Text('Cancel'),
+              child: Text(context.samStrings.cancel),
               onPressed: () {
                 Navigator.of(context).pop(null); // Return null on cancel
               },
             ),
             TextButton(
-              child: const Text('Simulate Scan'),
+              child: Text(context.samStrings.simulateScan),
               onPressed: () {
                 Navigator.of(context).pop('https://example.com/scanned-data');
               },

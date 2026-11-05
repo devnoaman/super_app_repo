@@ -1,3 +1,5 @@
+import '../capabilities/outbox.dart';
+
 /// Base class for all events coming from the native shell.
 sealed class ShellEvent {
   const ShellEvent();
@@ -33,6 +35,38 @@ class FileSaveResultEvent extends ShellEvent {
 class LaunchUriEvent extends ShellEvent {
   final Uri uri;
   LaunchUriEvent(this.uri);
+}
+
+/// An outbox item was sent or failed, possibly while the mini app was
+/// closed (delivered the next time it opens via `listOutbox`).
+class OutboxChangedEvent extends ShellEvent {
+  final OutboxItem item;
+  OutboxChangedEvent(this.item);
+}
+
+/// The shell asks the open mini app to show [route] (a path such as
+/// `/settings?tab=privacy`), e.g. from a deep link. The mini app decides
+/// whether and how to navigate; unknown routes can be ignored.
+class NavigateEvent extends ShellEvent {
+  final String route;
+  NavigateEvent(this.route);
+}
+
+/// The shell's signed-in user changed (sign-out, or another account).
+/// Drop anything tied to the previous user: the mini app's own server
+/// session, cached tokens and user data. [userId] is null when signed out.
+class SessionChangedEvent extends ShellEvent {
+  final String? userId;
+  SessionChangedEvent(this.userId);
+}
+
+/// The mini app was closed but keeps running in the background
+/// ([visible] false), or was reopened ([visible] true). While hidden, pause
+/// timers, media and location, and expect UI capabilities (scanner, pickers,
+/// consent) to fail with `notSupported`.
+class VisibilityChangedEvent extends ShellEvent {
+  final bool visible;
+  VisibilityChangedEvent(this.visible);
 }
 
 /// Event for when a non-fatal error occurs in the bridge.

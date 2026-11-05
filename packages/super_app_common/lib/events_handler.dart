@@ -1,7 +1,46 @@
 class EventsHandler {
   EventsHandler._();
   static const String getConfiguration = "getConfiguration";
+  static const String onConfigChanged = "onConfigChanged";
+
+  /// Global the host defines before any page script runs, so a mini app can
+  /// tell it is inside a Super App (and not a plain browser) synchronously.
+  /// `{protocol, launchRoute}`; `launchRoute` is the route a deep link opened
+  /// the mini app at, or null.
+  static const String hostMarker = "superAppHost";
+
+  /// JS function the mini app registers; the host calls it with a route
+  /// string when a deep link targets the mini app while it is open. Returns
+  /// true when handled.
+  static const String onNavigate = "onNavigate";
+
+  /// JS function the mini app registers; the host calls it with an
+  /// `OutboxItem` JSON string when one is sent or fails.
+  static const String onOutboxChanged = "onOutboxChanged";
+
+  /// JS function the mini app registers; the host calls it with the new
+  /// user id (or null when signed out) when the signed-in user changes.
+  static const String onSessionChanged = "onSessionChanged";
+
+  /// JS function the mini app registers; the host calls it with `false`
+  /// when the mini app is closed but kept running, and `true` when reopened.
+  static const String onVisibilityChanged = "onVisibilityChanged";
   static const String verifyApiKey = "verifyApiKey";
+
+  /// Single entry point for every capability (see `Capabilities`).
+  /// Payload: `{op, payload}` JSON; returns a response envelope.
+  static const String shellInvoke = "shellInvoke";
+
+  /// JS function the host injects; the page calls it with its vertical
+  /// scroll offset in px.
+  static const String setScrollOffset = "superAppSetScrollOffset";
+
+  /// Host handler called with `true` / `false` when the page becomes
+  /// scrolled / returns to the top.
+  static const String onScrollState = "onScrollState";
+
+  /// Host handler called with `{deltaX, deltaY}` per frame while scrolling.
+  static const String onScroll = "onScroll";
   static const String handlerName = "flutter_inappwebview";
   static const String platformReady = "flutterInAppWebViewPlatformReady";
   static const String openCmera = "openCamera";

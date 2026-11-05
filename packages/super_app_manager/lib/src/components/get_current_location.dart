@@ -11,6 +11,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:lottie/lottie.dart' hide Marker;
 import 'package:geolocator/geolocator.dart' as geolocator;
+import 'package:super_app_manager/src/l10n/super_app_manager_strings.dart';
 import 'package:super_app_manager/src/utils/extentions.dart';
 
 class GetCurrentLocation extends StatefulWidget {
@@ -134,7 +135,7 @@ class _GetCurrentLocationState extends State<GetCurrentLocation>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Select this location',
+                                    context.samStrings.selectThisLocation,
                                     style: context.textTheme.bodyLarge!
                                         .copyWith(
                                           fontWeight: FontWeight.bold,
@@ -161,8 +162,8 @@ class _GetCurrentLocationState extends State<GetCurrentLocation>
                                             color: Colors.white,
                                           ),
                                           8.wGap,
-                                          const Text(
-                                            'Set Location',
+                                          Text(
+                                            context.samStrings.setLocation,
                                             style: TextStyle(
                                               color: Colors.white,
                                               fontSize: 16,

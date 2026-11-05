@@ -1,0 +1,31 @@
+import '../capability_handler.dart';
+import 'auth_handlers.dart';
+import 'drafts_handlers.dart';
+import 'launch_uri_handler.dart';
+import 'outbox_handlers.dart';
+import 'pick_image_handler.dart';
+import 'pick_location_handler.dart';
+import 'save_file_handler.dart';
+import 'scan_qr_handler.dart';
+import 'share_handler.dart';
+
+/// The handlers every shell provides out of the box.
+List<CapabilityHandler<dynamic, dynamic>> defaultCapabilityHandlers() => [
+  PickImageHandler(),
+  const ScanQrHandler(),
+  const PickLocationHandler(),
+  const SaveFileHandler(),
+  const ShareHandler(),
+  const LaunchUriHandler(),
+  SaveDraftHandler(),
+  GetDraftHandler(),
+  ListDraftsHandler(),
+  DeleteDraftHandler(),
+  ClearDraftsHandler(),
+  EnqueueRequestHandler(),
+  ListOutboxHandler(),
+  RemoveOutboxItemHandler(),
+  FlushOutboxHandler(),
+  AuthorizeHandler(),
+  GetAccessTokenHandler(),
+];

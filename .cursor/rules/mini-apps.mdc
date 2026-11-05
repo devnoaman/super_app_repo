@@ -1,0 +1,9 @@
+---
+description: Building, hosting or bundling a mini app for the Super App (bridge, capabilities, catalog entry, offline bundles, SSO, deep links)
+globs: apps/**,packages/super_app_bridge/**,packages/super_app_manager/lib/src/{mini_app_entity,offline,presentation}/**,tool/pack_mini_app.sh,tool/dev_mini_app.sh
+alwaysApply: false
+---
+
+Read `docs/MINI_APP_AI_CONTEXT.md` before creating or changing a mini app, its catalog entry, or how the host loads it. It covers the bridge protocol (Flutter and raw JavaScript), the capability and permission catalog, every hosting mode (live URL, offline bundle, dev URL, standalone, browser), the bundling script, and common pitfalls.
+
+Update that document when you change the wire protocol, `Capabilities`, `MiniAppEntity`, `AppConfig`, or the pack and dev scripts.

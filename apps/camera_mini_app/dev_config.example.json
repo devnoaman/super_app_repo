@@ -1,0 +1,7 @@
+{
+  "DEV_USER_ID": "mobile-user",
+  "DEV_THEME": "light",
+  "DEV_LOCALE": "en",
+  "DEV_API_ENDPOINT": "https://api.gudea.com",
+  "DEV_EXCHANGE_TOKEN": ""
+}

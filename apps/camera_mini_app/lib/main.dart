@@ -2,11 +2,11 @@
 // The 'js' package is no longer needed in pubspec.yaml with this approach.
 
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:super_app_bridge/super_app_bridge.dart';
 import 'package:super_app_common/super_app_common.dart';
-import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:url_launcher/url_launcher.dart';
@@ -17,10 +17,14 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   // ** NEW: Fetch config before running the app **
-  // Register the navigator key so AppOperations (and ShellService) can find the context
-  AppOperations.navigatorKey = navigatorKey;
+  // Lets shell handlers show UI (sheets, pages) when running standalone.
+  ShellContext.navigatorKey = navigatorKey;
+  debugPrint('camera_mini_app compiled to ${kIsWasm ? 'wasm' : 'js'}');
 
-  final service = getPlatformShellService(apiKey: 'apiKey');
+  final service = getShellService();
+  service.visibilityChanges.listen(
+    (visible) => debugPrint('camera_mini_app visible: $visible'),
+  );
   // final config = await service.getConfiguration();
 
   runApp(
@@ -50,41 +54,125 @@ class MiniApp extends StatefulWidget {
 }
 
 class _MiniAppState extends State<MiniApp> {
-  // ShellService? service;
-  AppConfig? config;
-  bool? isShell;
+  late final _scroll = ShellScrollReporter(widget.shellService);
+  StreamSubscription<ShellEvent>? _events;
+
   @override
   void initState() {
-    // final service = ShellService();
-    _initializeService(widget.shellService);
     super.initState();
+    // Deep links that target the mini app while it is already open.
+    _events = widget.shellService.events.listen((event) {
+      if (event is! NavigateEvent) return;
+      final route = _routeFor(RouteSettings(name: event.route));
+      if (route == null) return;
+      navigatorKey.currentState
+        ?..popUntil((r) => r.isFirst)
+        ..push(route);
+    });
   }
 
-  Future<void> _initializeService(ShellService service) async {
-    config = await service.getConfiguration();
-    isShell = config != null;
-    setState(() {});
+  @override
+  void dispose() {
+    _events?.cancel();
+    super.dispose();
+  }
+
+  /// Routes reachable by name, including from deep links. The query string
+  /// (`/settings?tab=privacy`) is available as `Uri.parse(settings.name!)`.
+  static Route<void>? _routeFor(RouteSettings settings) {
+    final uri = Uri.tryParse(settings.name ?? '');
+    return switch (uri?.path) {
+      '/settings' => MaterialPageRoute(
+        settings: settings,
+        builder: (_) => const SettingsScreen(),
+      ),
+      _ => null,
+    };
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: navigatorKey, // ** NEW: Pass the navigator key **
-      title: 'Camera App',
+    // Rebuilds whenever the shell pushes a new AppConfig (theme, locale, ...).
+    return ValueListenableBuilder<AppConfig?>(
+      valueListenable: widget.shellService.config,
+      builder: (context, config, _) => MaterialApp(
+        navigatorKey: navigatorKey, // ** NEW: Pass the navigator key **
+        title: 'Camera App',
 
-      theme: config?.theme == 'dark' ? ThemeData.dark() : ThemeData.light(),
-      locale: Locale(config?.deviceLocale ?? 'en_US'),
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
+        theme: config?.theme == 'dark' ? ThemeData.dark() : ThemeData.light(),
+        locale: Locale(config?.deviceLocale ?? 'en_US'),
+        localizationsDelegates: const [
+          SuperAppManagerLocalizations(),
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: [Locale('ar'), Locale('en')],
+        navigatorObservers: [_scroll],
+        builder: (context, child) => _scroll.wrap(
+          widget.shellService.canDebugUpdateConfig
+              ? _DevConfigOverlay(
+                  shellService: widget.shellService,
+                  child: child!,
+                )
+              : child!,
+        ),
+
+        home: widget.shellService.runtime == ShellRuntime.browser
+            ? const DownloadSuperAppScreen()
+            : ProfileScreen(shellService: widget.shellService),
+        initialRoute: widget.shellService.launchRoute,
+        onGenerateRoute: _routeFor,
+      ),
+    );
+  }
+}
+
+/// Debug-only controls to simulate host config changes (theme, locale) when
+/// the mini app runs standalone without a Super App.
+class _DevConfigOverlay extends StatelessWidget {
+  const _DevConfigOverlay({required this.shellService, required this.child});
+
+  final ShellService shellService;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        child,
+        PositionedDirectional(
+          end: 12,
+          bottom: MediaQuery.paddingOf(context).bottom + 12,
+          child: Material(
+            elevation: 4,
+            color: Colors.deepPurple,
+            shape: const StadiumBorder(),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  color: Colors.white,
+                  icon: const Icon(Icons.brightness_6),
+                  onPressed: () => shellService.debugUpdateConfig(
+                    (c) =>
+                        c.copyWith(theme: c.theme == 'dark' ? 'light' : 'dark'),
+                  ),
+                ),
+                IconButton(
+                  color: Colors.white,
+                  icon: const Icon(Icons.translate),
+                  onPressed: () => shellService.debugUpdateConfig(
+                    (c) => c.copyWith(
+                      deviceLocale: c.deviceLocale == 'ar' ? 'en' : 'ar',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
-      supportedLocales: [Locale('ar'), Locale('en')],
-
-      home: isShell == true
-          ? ProfileScreen(shellService: widget.shellService)
-          : const DownloadSuperAppScreen(),
-      routes: {'/settings': (context) => const SettingsScreen()},
     );
   }
 }
@@ -151,10 +239,14 @@ class SettingsScreen extends StatelessWidget {
         title: const Text('Settings view'),
         // The back button is automatically added by MaterialApp
       ),
-      body: const Center(
+      body: Center(
         child: Text(
-          'This is the settings page.',
-          style: TextStyle(fontSize: 18),
+          'This is the settings page.\n'
+          'Route: ${ModalRoute.of(context)?.settings.name}\n'
+          'Host: ${ShellService.maybeInstance?.hostId}\n'
+          'Compiled to: ${kIsWasm ? 'wasm' : 'js'}',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 18),
         ),
       ),
     );
@@ -171,118 +263,53 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   Uint8List? _imageData;
-  String _message = "Click the button to use the Super App's camera.";
-  AppConfig? _config;
-  StreamSubscription? _shellSubscription;
-  @override
-  void initState() {
-    super.initState();
-    _initializeApp();
+  String _message = "Click a button to use a Super App capability.";
 
-    _shellSubscription = widget.shellService.events.listen((event) {
-      // Handle the different, strongly-typed events
+  ShellService get _shell => widget.shellService;
 
-      switch (event) {
-        case PictureTakenEvent(:final base64Data):
-          if (mounted) {
-            setState(() {
-              _imageData = base64Decode(base64Data);
-              _message = "Photo updated successfully!";
-            });
-          }
-        case ScannerResultEvent(:final scanData):
-          if (mounted) {
-            setState(() {
-              _message = "Scan Result: $scanData";
-            });
-          }
-        case LocationUpdateEvent(:final latitude, :final longitude):
-          if (mounted) {
-            setState(() {
-              _message = "Location: $latitude, $longitude";
-            });
-          }
-        case LaunchUriEvent(:final uri):
-          if (mounted) {
-            setState(() {
-              _message = "Launched URI: $uri";
-            });
-          }
-        case ShellErrorEvent(:final message):
-          debugPrint(event.toString());
-          if (mounted) {
-            setState(() {
-              _message = "Error: $message";
-            });
-          }
-
-        case FileSaveResultEvent(:final result):
-          if (mounted) {
-            setState(() {
-              _message = "File Save Result: $result";
-            });
-          }
-        default:
-          return;
-      }
-    });
-    // ShellService.initialize((String base64) {
-    //   debugPrint("Flutter Web Mini-App: Received picture from shell!");
-    //   setState(() {
-    //     _imageData = base64Decode(base64);
-    //     _message = "Photo updated successfully!";
-    //   });
-    // });
-  }
-
-  Future<void> _initializeApp() async {
-    widget.shellService.verify();
-    // ShellBridge.verify();
-    final config = await widget.shellService.getConfiguration();
-    // final config = await ShellBridge.getConfiguration();
-    if (mounted && config != null) {
-      setState(() {
-        _config = config;
-      });
+  /// Runs a shell call and shows its outcome in [_message].
+  Future<void> _run<T>(
+    String pending,
+    Future<T> Function() call,
+    String Function(T result) onDone,
+  ) async {
+    setState(() => _message = pending);
+    String message;
+    try {
+      message = onDone(await call());
+    } on ShellException catch (e) {
+      debugPrint('$e');
+      message = e.isCancelled ? 'Cancelled' : 'Error: ${e.message}';
     }
+    if (mounted) setState(() => _message = message);
   }
 
-  void _handleTakePhoto() {
-    setState(() {
-      _message = "Waiting for Super App to open camera...";
-    });
-    widget.shellService.requestCamera();
-    // ShellBridge.requestCamera();
-  }
+  void _handleTakePhoto() =>
+      _run('Opening camera...', _shell.pickImage, (image) {
+        _imageData = base64Decode(image);
+        return 'Photo updated successfully!';
+      });
 
-  void _handleScan() {
-    setState(() {
-      _message = "Waiting for Super App to open scanner...";
-    });
-    widget.shellService.requestScanner();
-    // ShellBridge.requestScanner();
-  }
+  void _handleScan() =>
+      _run('Opening scanner...', _shell.scanQr, (code) => 'Scan Result: $code');
 
-  void _handleLocation() {
-    setState(() {
-      _message = "Waiting for Super App to get location...";
-    });
-    widget.shellService.requestLocation();
-  }
+  void _handleLocation() => _run(
+    'Getting location...',
+    _shell.pickLocation,
+    (p) => 'Location: ${p.latitude}, ${p.longitude}',
+  );
 
-  void _handleLaunchUri() {
-    setState(() {
-      _message = "Waiting for Super App to launch uri...";
-    });
-    widget.shellService.launchUri(Uri.parse("https://www.google.com"));
-  }
+  void _handleLaunchUri() => _run(
+    'Launching uri...',
+    () => _shell.openUri(Uri.parse("https://www.google.com")),
+    (opened) => opened ? 'Launched URI' : 'Could not launch URI',
+  );
 
-  void _handleFileSave(String suggestedFileName, Uint8List data) {
-    setState(() {
-      _message = "Waiting for Super App to save file...";
-    });
-    widget.shellService.requestFileSave(suggestedFileName, data);
-  }
+  void _handleFileSave(String suggestedFileName, Uint8List data) => _run(
+    'Saving file...',
+    () => _shell.saveFile(suggestedFileName, data),
+    (_) => 'File saved',
+  );
 
   void _handleShare(
     String text,
@@ -290,36 +317,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String? subject,
     String? fileName,
     Uint8List? file,
-  ) {
-    setState(() {
-      _message = "Waiting for Super App to share something...";
-    });
-    widget.shellService.requestShare(text, mimeType, subject, fileName, file);
-  }
-
-  @override
-  void dispose() {
-    _shellSubscription?.cancel();
-    super.dispose();
-  }
+  ) => _run(
+    'Sharing...',
+    () => _shell.share(
+      text,
+      mimeType: mimeType,
+      subject: subject,
+      fileName: fileName,
+      bytes: file,
+    ),
+    (_) => 'Shared',
+  );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       // ** NEW: Add an AppBar to hold the settings button **
-      appBar: AppBar(
-        title: const Text('Profile'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: 'Settings',
-            onPressed: () {
-              // ** NEW: Navigate to the settings page **
-              Navigator.pushNamed(context, '/settings');
-            },
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Profile'), actions: []),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16.0),
@@ -327,6 +341,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
               const SizedBox(height: 20),
+              IconButton(
+                icon: const Icon(Icons.settings),
+                tooltip: 'Settings',
+                onPressed: () {
+                  // ** NEW: Navigate to the settings page **
+                  Navigator.pushNamed(context, '/settings');
+                },
+              ),
               CircleAvatar(
                 radius: 75,
                 backgroundColor: Colors.grey[300],
@@ -376,6 +398,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       textStyle: const TextStyle(fontSize: 16),
                     ),
                   ),
+                  Text('ok5'),
                   ElevatedButton.icon(
                     icon: const Icon(Icons.link),
                     label: const Text('launch uri'),
@@ -428,32 +451,322 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 20),
               Text(_message, textAlign: TextAlign.center),
               const SizedBox(height: 30),
-              if (_config == null)
-                const CircularProgressIndicator()
-              else
-                Card(
-                  elevation: 2,
-                  child: Padding(
-                    padding: const EdgeInsets.all(12.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          "Shell Config:",
-                          style: TextStyle(fontWeight: FontWeight.bold),
+              const _SignInCard(),
+              const SizedBox(height: 16),
+              const _FeedbackDraftCard(),
+              const SizedBox(height: 16),
+              ValueListenableBuilder<AppConfig?>(
+                valueListenable: widget.shellService.config,
+                builder: (context, config, _) => config == null
+                    ? const CircularProgressIndicator()
+                    : Card(
+                        elevation: 2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                "Shell Config:",
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              const Divider(),
+                              Text(
+                                "Runtime: ${widget.shellService.runtime.name}",
+                              ),
+                              Text("User ID: ${config.userId}"),
+                              Text("Theme: ${config.theme}"),
+                              Text("Locale: ${config.deviceLocale}"),
+                              Text("Online: ${config.isOnline}"),
+                              Text(
+                                "Served from: ${Uri.base.scheme}://${Uri.base.host}",
+                              ),
+                            ],
+                          ),
                         ),
-                        const Divider(),
-                        Text("User ID: ${_config!.userId}"),
-                        Text("Theme: ${_config!.theme}"),
-                        Text("Locale: ${_config!.deviceLocale}"),
-                      ],
-                    ),
-                  ),
-                ),
+                      ),
+              ),
 
               SizedBox(height: 800),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Signs in as the Super App's user (no login screen): a one-time code for
+/// a backend to redeem, or a short-lived token for direct API calls.
+class _SignInCard extends StatefulWidget {
+  const _SignInCard();
+
+  @override
+  State<_SignInCard> createState() => _SignInCardState();
+}
+
+class _SignInCardState extends State<_SignInCard> {
+  static const _scopes = ['profile', 'phone'];
+  final _shell = ShellService.instance;
+  String _status = 'Not signed in';
+  StreamSubscription<String?>? _sessions;
+
+  @override
+  void initState() {
+    super.initState();
+    _sessions = _shell.sessionChanges.listen(
+      (userId) => _setStatus(
+        userId == null
+            ? 'Signed out by the host'
+            : 'Host switched to user $userId; sign in again',
+      ),
+    );
+  }
+
+  Future<void> _run(Future<String> Function() action) async {
+    try {
+      _setStatus(await action());
+    } on ShellException catch (e) {
+      _setStatus(e.isCancelled ? 'You declined' : '${e.code}: ${e.message}');
+    }
+  }
+
+  void _setStatus(String status) {
+    if (mounted) setState(() => _status = status);
+  }
+
+  @override
+  void dispose() {
+    _sessions?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Sign in with the Super App',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: () => _run(() async {
+                    final code = await _shell.authorize(scopes: _scopes);
+                    return 'Code for your backend: ${code.code}';
+                  }),
+                  child: const Text('Get code'),
+                ),
+                OutlinedButton(
+                  onPressed: () => _run(() async {
+                    final token = await _shell.getAccessToken(scopes: _scopes);
+                    final left = token.expiresAt.difference(DateTime.now());
+                    return 'Token ${token.token} '
+                        '(expires in ${left.inMinutes} min)';
+                  }),
+                  child: const Text('Get token'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SelectableText(_status),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A text field whose content survives closing the mini app: autosaved as
+/// a host draft while typing, then sent through the host's outbox so it
+/// goes out even if the device is offline right now.
+class _FeedbackDraftCard extends StatefulWidget {
+  const _FeedbackDraftCard();
+
+  @override
+  State<_FeedbackDraftCard> createState() => _FeedbackDraftCardState();
+}
+
+class _FeedbackDraftCardState extends State<_FeedbackDraftCard> {
+  static const _draftId = 'current';
+  static const _service = 'feedback';
+  final _shell = ShellService.instance;
+  late final _drafts = _shell.drafts(_service);
+  final _text = TextEditingController();
+  Timer? _debounce;
+  String _status = 'Loading draft...';
+  List<OutboxItem> _outbox = const [];
+  StreamSubscription<OutboxItem>? _outboxChanges;
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+    _refreshOutbox();
+    _outboxChanges = _shell.outboxChanges.listen((_) => _refreshOutbox());
+  }
+
+  Future<void> _refreshOutbox() async {
+    try {
+      final items = await _shell.listOutbox(service: _service);
+      if (mounted) setState(() => _outbox = items);
+    } on ShellException catch (_) {}
+  }
+
+  Future<void> _restore() async {
+    try {
+      final draft = await _drafts.get(_draftId);
+      _text.text = draft?.data['text'] as String? ?? '';
+      _setStatus(draft == null ? 'No draft' : 'Draft restored');
+    } on ShellException catch (e) {
+      _setStatus('Drafts unavailable: ${e.code}');
+    }
+  }
+
+  void _onChanged(String text) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 600), () async {
+      try {
+        if (text.trim().isEmpty) {
+          await _drafts.delete(_draftId);
+          _setStatus('No draft');
+        } else {
+          await _drafts.save(_draftId, {'text': text}, title: 'Feedback');
+          _setStatus('Draft saved');
+        }
+      } on ShellException catch (e) {
+        _setStatus('Not saved: ${e.message}');
+      }
+    });
+  }
+
+  Future<void> _send() async {
+    final text = _text.text.trim();
+    if (text.isEmpty) return;
+    _debounce?.cancel();
+    try {
+      await _shell.enqueueRequest(
+        OutboxRequest(
+          url: 'https://postman-echo.com/post',
+          headers: const {'content-type': 'application/json'},
+          body: jsonEncode({'feedback': text}),
+          service: _service,
+        ),
+      );
+      await _drafts.delete(_draftId);
+      _text.clear();
+      _setStatus(
+        _shell.isOnline ? 'Sending...' : 'Queued, sends when back online',
+      );
+    } on ShellException catch (e) {
+      _setStatus('Not sent: ${e.message}');
+    }
+    _refreshOutbox();
+  }
+
+  void _setStatus(String status) {
+    if (mounted) setState(() => _status = status);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _outboxChanges?.cancel();
+    _text.dispose();
+    super.dispose();
+  }
+
+  Widget _outboxTile(OutboxItem item) {
+    final (icon, color, label) = switch (item.status) {
+      OutboxStatus.pending => (
+        Icons.schedule,
+        Colors.orange,
+        item.attempts == 0 ? 'Queued' : 'Retrying (${item.lastError})',
+      ),
+      OutboxStatus.sent => (
+        Icons.check_circle,
+        Colors.green,
+        'Sent (${item.responseStatus})',
+      ),
+      OutboxStatus.failed => (
+        Icons.error,
+        Colors.red,
+        'Failed: ${item.lastError}',
+      ),
+    };
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon, color: color),
+      title: Text(label),
+      subtitle: Text(
+        '${item.createdAt.hour.toString().padLeft(2, '0')}:'
+        '${item.createdAt.minute.toString().padLeft(2, '0')} · ${item.id}',
+      ),
+      trailing: IconButton(
+        tooltip: item.status == OutboxStatus.pending ? 'Cancel' : 'Clear',
+        icon: const Icon(Icons.close),
+        onPressed: () async {
+          await _shell.removeOutboxItem(item.id);
+          _refreshOutbox();
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Feedback (autosaved draft)',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                ValueListenableBuilder<AppConfig?>(
+                  valueListenable: _shell.config,
+                  builder: (context, config, _) => (config?.isOnline ?? true)
+                      ? const SizedBox.shrink()
+                      : const Chip(
+                          avatar: Icon(Icons.cloud_off, size: 16),
+                          label: Text('Offline'),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('feedback-draft'),
+              controller: _text,
+              onChanged: _onChanged,
+              maxLines: 3,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(child: Text(_status)),
+                FilledButton(onPressed: _send, child: const Text('Send')),
+              ],
+            ),
+            ..._outbox.reversed.map(_outboxTile),
+          ],
         ),
       ),
     );

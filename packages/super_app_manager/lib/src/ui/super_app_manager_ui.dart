@@ -1,0 +1,386 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:super_app_common/super_app_common.dart';
+
+import '../components/check_qr_view.dart';
+import '../components/file_save_screen.dart';
+import '../components/get_current_location.dart';
+import '../l10n/super_app_manager_strings.dart';
+import '../mini_app_entity/mini_app_entity.dart';
+import '../models/mini_app_status.dart';
+import '../presentation/dialogs/auth_consent_sheet.dart';
+import '../presentation/dialogs/external_link_dialog.dart';
+import '../presentation/dialogs/failed_load_mini_app.dart';
+import '../presentation/dialogs/loading_mini_app_screen.dart';
+import '../presentation/dialogs/un_authorized_mini_app_screen.dart';
+import '../utils/app_files.dart';
+import '../utils/extentions.dart';
+
+// ─── Details passed to builders ──────────────────────────────────────────────
+
+/// What the app bar of a hosted mini app can show and do.
+class MiniAppBarDetails {
+  const MiniAppBarDetails({
+    required this.miniApp,
+    required this.isScrolled,
+    required this.showInfo,
+    required this.reload,
+    required this.close,
+  });
+
+  final MiniAppEntity miniApp;
+
+  /// True while the mini app page is scrolled down.
+  final bool isScrolled;
+  final VoidCallback showInfo;
+  final VoidCallback reload;
+  final VoidCallback close;
+}
+
+/// A mini app failed to load.
+class MiniAppErrorDetails {
+  const MiniAppErrorDetails({
+    required this.miniApp,
+    required this.retry,
+    this.message,
+  });
+
+  final MiniAppEntity miniApp;
+
+  /// Raw error from the WebView, e.g. "net::ERR_CONNECTION_REFUSED".
+  final String? message;
+  final VoidCallback retry;
+}
+
+/// A mini app was refused (bad API key, unsupported version).
+class MiniAppUnauthorizedDetails {
+  const MiniAppUnauthorizedDetails({
+    required this.miniApp,
+    required this.reason,
+    required this.close,
+  });
+
+  final MiniAppEntity miniApp;
+  final UnauthorizedReason reason;
+  final VoidCallback close;
+}
+
+/// A mini app asked to save a file.
+class SaveFileDetails {
+  const SaveFileDetails({
+    required this.miniApp,
+    required this.suggestedFileName,
+    required this.bytes,
+  });
+
+  /// Null when running standalone (outside the Super App).
+  final MiniAppEntity? miniApp;
+  final String suggestedFileName;
+  final Uint8List bytes;
+
+  /// Saves under [fileName] (default: [suggestedFileName]) in the app's
+  /// files folder. Custom UIs call this, then resolve `true`.
+  Future<File> save([String? fileName]) =>
+      saveToAppFiles(fileName ?? suggestedFileName, bytes);
+}
+
+enum MiniAppReportKind { loadFailed, unauthorized }
+
+/// The user tapped "Send report" on the error or unauthorized screen.
+class MiniAppReportDetails {
+  const MiniAppReportDetails({
+    required this.miniApp,
+    required this.kind,
+    this.message,
+    this.reason,
+  });
+
+  final MiniAppEntity miniApp;
+  final MiniAppReportKind kind;
+
+  /// Load error, set for [MiniAppReportKind.loadFailed].
+  final String? message;
+
+  /// Set for [MiniAppReportKind.unauthorized].
+  final UnauthorizedReason? reason;
+}
+
+/// The mini app info sheet ("About app").
+class MiniAppInfoDetails {
+  const MiniAppInfoDetails({required this.miniApp, required this.reload});
+
+  final MiniAppEntity miniApp;
+  final VoidCallback reload;
+}
+
+/// A mini app asks to sign the user in (`authorize` / `getAccessToken`).
+class AuthConsentDetails {
+  const AuthConsentDetails({required this.miniApp, required this.scopes});
+
+  final MiniAppEntity miniApp;
+
+  /// Requested scopes, besides the user's id (always shared). Show them
+  /// with `context.samStrings.authScopeLabel(scope)`.
+  final List<String> scopes;
+}
+
+// ─── Builder types ───────────────────────────────────────────────────────────
+
+typedef MiniAppBarBuilder =
+    PreferredSizeWidget? Function(
+      BuildContext context,
+      MiniAppBarDetails details,
+    );
+typedef MiniAppLoadingBuilder =
+    Widget Function(BuildContext context, MiniAppEntity miniApp);
+typedef MiniAppErrorBuilder =
+    Widget Function(BuildContext context, MiniAppErrorDetails details);
+typedef MiniAppUnauthorizedBuilder =
+    Widget Function(BuildContext context, MiniAppUnauthorizedDetails details);
+
+/// Prompts own their presentation (dialog, sheet, page) and resolve with the
+/// result: `true` to continue, `null` when the user cancels.
+typedef ExternalLinkPrompt =
+    Future<bool> Function(BuildContext context, MiniAppEntity miniApp, Uri uri);
+typedef SaveFilePrompt =
+    Future<bool> Function(BuildContext context, SaveFileDetails details);
+typedef ScanQrPrompt = Future<String?> Function(BuildContext context);
+typedef PickLocationPrompt = Future<GeoPoint?> Function(BuildContext context);
+/// Resolve `true` to allow; the choice is remembered per user and mini app.
+typedef AuthConsentPrompt =
+    Future<bool> Function(BuildContext context, AuthConsentDetails details);
+typedef MiniAppInfoPrompt =
+    Future<void> Function(BuildContext context, MiniAppInfoDetails details);
+
+/// Delivers a report to your backend. Resolve `true` once it was sent.
+typedef MiniAppReportSender =
+    Future<bool> Function(BuildContext context, MiniAppReportDetails details);
+
+/// Replaces any screen, dialog or sheet `super_app_manager` shows. Leave a
+/// builder null to keep the built-in UI.
+///
+/// Provide it once above your navigator, e.g. in `MaterialApp.builder`:
+///
+/// ```dart
+/// MaterialApp(
+///   builder: (context, child) => SuperAppManagerUiScope(
+///     ui: SuperAppManagerUi(
+///       loading: (context, app) => MyLoading(app),
+///       externalLink: (context, app, uri) => showMyConfirm(context, uri),
+///     ),
+///     child: child!,
+///   ),
+/// )
+/// ```
+@immutable
+class SuperAppManagerUi {
+  const SuperAppManagerUi({
+    this.appBar,
+    this.loading,
+    this.verifying,
+    this.error,
+    this.unauthorized,
+    this.externalLink,
+    this.saveFile,
+    this.scanQr,
+    this.pickLocation,
+    this.authConsent,
+    this.miniAppInfo,
+    this.sendReport,
+  });
+
+  /// Return null for no app bar. Only used for [HostScreenType.embedded].
+  final MiniAppBarBuilder? appBar;
+  final MiniAppLoadingBuilder? loading;
+  final MiniAppLoadingBuilder? verifying;
+  final MiniAppErrorBuilder? error;
+  final MiniAppUnauthorizedBuilder? unauthorized;
+
+  final ExternalLinkPrompt? externalLink;
+  final SaveFilePrompt? saveFile;
+  final ScanQrPrompt? scanQr;
+  final PickLocationPrompt? pickLocation;
+  final AuthConsentPrompt? authConsent;
+  final MiniAppInfoPrompt? miniAppInfo;
+
+  /// Shows "Send report" on the built-in error and unauthorized screens.
+  /// Without it the button is hidden, since there is nowhere to send to.
+  final MiniAppReportSender? sendReport;
+
+  /// Pass `listen: false` outside of `build` (callbacks, handlers).
+  static SuperAppManagerUi of(BuildContext context, {bool listen = true}) {
+    final scope = listen
+        ? context.dependOnInheritedWidgetOfExactType<SuperAppManagerUiScope>()
+        : context.getInheritedWidgetOfExactType<SuperAppManagerUiScope>();
+    return scope?.ui ?? const SuperAppManagerUi();
+  }
+
+  SuperAppManagerUi copyWith({
+    MiniAppBarBuilder? appBar,
+    MiniAppLoadingBuilder? loading,
+    MiniAppLoadingBuilder? verifying,
+    MiniAppErrorBuilder? error,
+    MiniAppUnauthorizedBuilder? unauthorized,
+    ExternalLinkPrompt? externalLink,
+    SaveFilePrompt? saveFile,
+    ScanQrPrompt? scanQr,
+    PickLocationPrompt? pickLocation,
+    AuthConsentPrompt? authConsent,
+    MiniAppInfoPrompt? miniAppInfo,
+    MiniAppReportSender? sendReport,
+  }) => SuperAppManagerUi(
+    appBar: appBar ?? this.appBar,
+    loading: loading ?? this.loading,
+    verifying: verifying ?? this.verifying,
+    error: error ?? this.error,
+    unauthorized: unauthorized ?? this.unauthorized,
+    externalLink: externalLink ?? this.externalLink,
+    saveFile: saveFile ?? this.saveFile,
+    scanQr: scanQr ?? this.scanQr,
+    pickLocation: pickLocation ?? this.pickLocation,
+    authConsent: authConsent ?? this.authConsent,
+    miniAppInfo: miniAppInfo ?? this.miniAppInfo,
+    sendReport: sendReport ?? this.sendReport,
+  );
+
+  // ─── Resolved UI (custom builder or built-in) ──────────────────────────────
+
+  Widget buildLoading(BuildContext context, MiniAppEntity miniApp) =>
+      loading?.call(context, miniApp) ?? LoadingMiniAppScreen(miniApp: miniApp);
+
+  Widget buildVerifying(BuildContext context, MiniAppEntity miniApp) =>
+      verifying?.call(context, miniApp) ??
+      Center(child: Text(context.samStrings.verifying));
+
+  Widget buildError(BuildContext context, MiniAppErrorDetails details) =>
+      error?.call(context, details) ??
+      FailedToLoadMiniAppScreen(
+        miniApp: details.miniApp,
+        reason: MiniAppFailureReason.unknown,
+        errorCode: details.message,
+        onRetry: details.retry,
+        onReport: _reporter(
+          context,
+          MiniAppReportDetails(
+            miniApp: details.miniApp,
+            kind: MiniAppReportKind.loadFailed,
+            message: details.message,
+          ),
+        ),
+      );
+
+  Widget buildUnauthorized(
+    BuildContext context,
+    MiniAppUnauthorizedDetails details,
+  ) =>
+      unauthorized?.call(context, details) ??
+      UnAuthorizedMiniAppScreen(
+        miniApp: details.miniApp,
+        reason: details.reason,
+        onReport: _reporter(
+          context,
+          MiniAppReportDetails(
+            miniApp: details.miniApp,
+            kind: MiniAppReportKind.unauthorized,
+            reason: details.reason,
+          ),
+        ),
+      );
+
+  Future<bool> Function()? _reporter(
+    BuildContext context,
+    MiniAppReportDetails details,
+  ) {
+    final send = sendReport;
+    return send == null ? null : () => send(context, details);
+  }
+
+  Future<bool> confirmExternalLink(
+    BuildContext context,
+    MiniAppEntity miniApp,
+    Uri uri,
+  ) =>
+      externalLink?.call(context, miniApp, uri) ??
+      showExternalLinkDialog(context, miniApp: miniApp, uri: uri);
+
+  Future<bool> promptSaveFile(
+    BuildContext context,
+    SaveFileDetails details,
+  ) async {
+    if (saveFile != null) return saveFile!(context, details);
+    final tempDir = await getTemporaryDirectory();
+    final file = await File(
+      '${tempDir.path}/${details.suggestedFileName}',
+    ).writeAsBytes(details.bytes);
+    if (!context.mounted) return false;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: true,
+      constraints: BoxConstraints(
+        minHeight: context.height * .9,
+        maxHeight: context.height * .9,
+      ),
+      builder: (_) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        child: FileSaveScreen(
+          suggestedFileName: details.suggestedFileName,
+          data: file,
+          ctx: context,
+        ),
+      ),
+    );
+    return saved == true;
+  }
+
+  Future<String?> promptScanQr(BuildContext context) =>
+      scanQr?.call(context) ??
+      showModalBottomSheet<String?>(
+        context: context,
+        isScrollControlled: true,
+        isDismissible: true,
+        constraints: BoxConstraints(
+          minHeight: context.height * .9,
+          maxHeight: context.height * .9,
+        ),
+        builder: (_) => CheckQrView(),
+      );
+
+  Future<bool> promptAuthConsent(
+    BuildContext context,
+    AuthConsentDetails details,
+  ) =>
+      authConsent?.call(context, details) ??
+      showAuthConsentSheet(
+        context,
+        miniApp: details.miniApp,
+        scopes: details.scopes,
+      );
+
+  Future<GeoPoint?> promptPickLocation(BuildContext context) async {
+    if (pickLocation != null) return pickLocation!(context);
+    final picked = await Navigator.of(context).push<LatLng?>(
+      MaterialPageRoute(builder: (_) => GetCurrentLocation()),
+    );
+    return picked == null ? null : GeoPoint(picked.latitude, picked.longitude);
+  }
+}
+
+/// Makes a [SuperAppManagerUi] available to everything below it.
+class SuperAppManagerUiScope extends InheritedWidget {
+  const SuperAppManagerUiScope({
+    super.key,
+    required this.ui,
+    required super.child,
+  });
+
+  final SuperAppManagerUi ui;
+
+  @override
+  bool updateShouldNotify(SuperAppManagerUiScope oldWidget) =>
+      ui != oldWidget.ui;
+}

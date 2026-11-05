@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:super_app_manager/src/keep_alive/super_app_keep_alive.dart';
+import 'package:super_app_manager/super_app_manager.dart';
+
+MiniAppEntity _app(String id, {String version = '1.0.0'}) => MiniAppEntity(
+  id: id,
+  name: id,
+  url: 'https://$id.example.com',
+  version: version,
+  requiredVersion: '1.0.0',
+  requiredPermissions: const ['camera'],
+  primaryColor: Colors.teal,
+);
+
+ParkedMiniApp _parked(MiniAppEntity app, {String user = 'u1'}) =>
+    ParkedMiniApp(
+      miniApp: app,
+      userId: user,
+      keepAlive: InAppWebViewKeepAlive(),
+      bundleServer: null,
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SuperAppKeepAlive.duration = const Duration(minutes: 3);
+    SuperAppKeepAlive.maxEntries = 3;
+  });
+  tearDown(() => SuperAppKeepAlive.clear());
+
+  test('reopening the same mini app for the same user reuses it once', () {
+    final app = _app('events');
+    final parked = _parked(app);
+    KeepAliveRegistry.park(parked);
+
+    expect(SuperAppKeepAlive.isParked('events'), isTrue);
+    expect(KeepAliveRegistry.take(app, 'u1'), same(parked));
+    expect(SuperAppKeepAlive.isParked('events'), isFalse);
+    expect(KeepAliveRegistry.take(app, 'u1'), isNull);
+  });
+
+  test('another user or a changed catalog entry starts fresh', () {
+    final app = _app('events');
+    KeepAliveRegistry.park(_parked(app));
+    expect(KeepAliveRegistry.take(app, 'u2'), isNull);
+    expect(SuperAppKeepAlive.isParked('events'), isFalse);
+
+    KeepAliveRegistry.park(_parked(app));
+    expect(KeepAliveRegistry.take(_app('events', version: '1.1.0'), 'u1'),
+        isNull);
+  });
+
+  test('keeps at most maxEntries, dropping the longest parked', () {
+    SuperAppKeepAlive.maxEntries = 2;
+    for (final id in ['a', 'b', 'c']) {
+      KeepAliveRegistry.park(_parked(_app(id)));
+    }
+    expect(SuperAppKeepAlive.isParked('a'), isFalse);
+    expect(SuperAppKeepAlive.isParked('b'), isTrue);
+    expect(SuperAppKeepAlive.isParked('c'), isTrue);
+  });
+
+  test('expires after duration', () async {
+    SuperAppKeepAlive.duration = const Duration(milliseconds: 20);
+    KeepAliveRegistry.park(_parked(_app('events')));
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(SuperAppKeepAlive.isParked('events'), isFalse);
+  });
+
+  test('clear stops one or every parked mini app', () async {
+    KeepAliveRegistry.park(_parked(_app('a')));
+    KeepAliveRegistry.park(_parked(_app('b')));
+    await SuperAppKeepAlive.clear(miniAppId: 'a');
+    expect(SuperAppKeepAlive.isParked('a'), isFalse);
+    expect(SuperAppKeepAlive.isParked('b'), isTrue);
+    await SuperAppKeepAlive.clear();
+    expect(SuperAppKeepAlive.isParked('b'), isFalse);
+  });
+
+  test('a parked mini app gets no UI context', () {
+    final key = GlobalKey<NavigatorState>();
+    ShellContext.navigatorKey = key;
+    addTearDown(() => ShellContext.navigatorKey = null);
+    final app = _app('events');
+    KeepAliveRegistry.park(_parked(app));
+    expect(ShellContext(miniApp: app).context, isNull);
+  });
+}

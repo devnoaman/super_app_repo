@@ -3,7 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  app_links_linux
   file_selector_linux
+  flutter_inappwebview_linux
   flutter_secure_storage_linux
   sentry_flutter
   url_launcher_linux

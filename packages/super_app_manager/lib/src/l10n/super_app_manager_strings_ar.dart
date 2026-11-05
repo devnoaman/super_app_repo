@@ -1,0 +1,233 @@
+import 'super_app_manager_strings.dart';
+
+class SuperAppManagerStringsAr extends SuperAppManagerStrings {
+  const SuperAppManagerStringsAr();
+
+  @override
+  String get cancel => 'إلغاء';
+  @override
+  String get ok => 'موافق';
+  @override
+  String get back => 'العودة';
+  @override
+  String get close => 'اغلاق';
+  @override
+  String get retry => 'إعادة المحاولة';
+  @override
+  String get retrying => 'جارٍ المحاولة...';
+  @override
+  String get sendReport => 'إرسال بلاغ';
+  @override
+  String get reportSentTitle => 'تم إرسال البلاغ';
+  @override
+  String get reportSentMessage =>
+      'تم إرسال البلاغ بنجاح.\nسنتحقق من المشكلة في أقرب وقت ممكن.';
+  @override
+  String get reportFailed => 'تعذّر إرسال البلاغ. حاول مرة أخرى.';
+
+  @override
+  String get reload => 'إعادة التحميل';
+  @override
+  String get aboutApp => 'حول التطبيق';
+  @override
+  String get aboutSection => 'حول';
+  @override
+  String get requiredPermissions => 'الأذونات المطلوبة';
+  @override
+  String get gotIt => 'حسناً';
+  @override
+  String get version => 'الإصدار';
+  @override
+  String get minRequiredVersion => 'الحد الأدنى المطلوب';
+  @override
+  String get verifying => 'جارٍ التحقق...';
+  @override
+  String loadError(String error) => 'خطأ: $error';
+
+  @override
+  String externalLinkTitle(String appName) => 'مغادرة $appName';
+  @override
+  String get externalLinkMessage =>
+      'هذا الرابط سيأخذك خارج التطبيق المصغّر. هل تريد فتحه في المتصفح؟';
+  @override
+  String get proceed => 'متابعة';
+  @override
+  String couldNotOpenLink(String target) => 'تعذّر فتح $target';
+
+  @override
+  String authConsentTitle(String appName) => '$appName يريد تسجيل دخولك';
+  @override
+  String get authConsentMessage =>
+      'سيتمكّن من الاطلاع على ما يلي، ويمكنك إلغاء ذلك من الإعدادات.';
+  @override
+  String get authScopeIdentity => 'معرّف حسابك';
+  @override
+  String authScopeLabel(String scope) => switch (scope) {
+    'profile' => 'اسمك وصورتك',
+    'email' => 'بريدك الإلكتروني',
+    'phone' => 'رقم هاتفك',
+    _ => scope,
+  };
+  @override
+  String get allow => 'سماح';
+
+  @override
+  String get failedNetworkTitle => 'تعذّر الاتصال بالشبكة';
+  @override
+  String get failedTimeoutTitle => 'انتهت مهلة الاتصال';
+  @override
+  String get failedServerTitle => 'خطأ في الخادم';
+  @override
+  String get failedNotFoundTitle => 'التطبيق غير موجود';
+  @override
+  String get failedUnknownTitle => 'فشل تحميل التطبيق';
+  @override
+  String get failedNetworkMessage =>
+      'تعذّر الوصول إلى التطبيق\nتحقق من اتصالك بالإنترنت وأعد المحاولة';
+  @override
+  String get failedTimeoutMessage =>
+      'استغرق التحميل وقتاً أطول من المتوقع\nيرجى المحاولة مرة أخرى';
+  @override
+  String get failedServerMessage =>
+      'واجه الخادم مشكلة أثناء المعالجة\nنعمل على إصلاحها في أقرب وقت';
+  @override
+  String get failedNotFoundMessage =>
+      'لم يتم العثور على هذا التطبيق\nربما تم نقله أو حذفه';
+  @override
+  String get failedUnknownMessage =>
+      'حدث خطأ غير متوقع أثناء تحميل التطبيق\nيرجى المحاولة مرة أخرى';
+  @override
+  String get failedNetworkHint =>
+      'تأكد من اتصالك بالإنترنت أو جرب الاتصال بشبكة مختلفة';
+  @override
+  String get failedTimeoutHint =>
+      'قد تكون الشبكة بطيئة، جرب مرة أخرى أو انتظر قليلاً';
+  @override
+  String get failedServerHint =>
+      'المشكلة من طرف الخادم، يرجى إرسال بلاغ للمتابعة';
+  @override
+  String get failedNotFoundHint =>
+      'تواصل مع الدعم الفني للتحقق من صحة رابط التطبيق';
+  @override
+  String get failedUnknownHint =>
+      'جرب إعادة المحاولة أو أرسل بلاغاً إذا استمرت المشكلة';
+  @override
+  String get errorBadge => 'خطأ';
+  @override
+  String get diagnosticsTitle => 'تشخيص المشكلة';
+  @override
+  String get diagnosticWorking => 'يعمل';
+  @override
+  String get diagnosticFailed => 'فشل';
+  @override
+  String get errorCode => 'كود الخطأ';
+  @override
+  String get diagInternet => 'الاتصال بالإنترنت';
+  @override
+  String get diagServerReachable => 'الوصول إلى الخادم';
+  @override
+  String get diagNetworkSettings => 'إعدادات الشبكة';
+  @override
+  String get diagServerResponse => 'استجابة الخادم';
+  @override
+  String get diagLocalResources => 'الموارد المحلية';
+  @override
+  String get diagServerStatus => 'حالة الخادم';
+  @override
+  String get diagDataIntegrity => 'صحة البيانات';
+  @override
+  String get diagAppAddress => 'عنوان التطبيق';
+  @override
+  String get diagAccess => 'صلاحية الوصول';
+  @override
+  String get diagErrorCause => 'سبب الخطأ';
+
+  @override
+  String get unauthorizedApiKeyTitle => 'مفتاح غير صالح';
+  @override
+  String get unauthorizedVersionTitle => 'غير مصرح بالوصول';
+  @override
+  String get unauthorizedApiKeyMessage =>
+      'لا يمكن تشغيل هذا التطبيق حالياً\nبسبب مشكلة في مصادقة المفتاح';
+  @override
+  String get unauthorizedVersionMessage =>
+      'لا يمكن تشغيل هذا التطبيق حالياً\nبسبب عدم التحقق من الإصدار';
+  @override
+  String get unauthorizedApiKeyBadge => 'خطأ مفتاح';
+  @override
+  String get unauthorizedVersionBadge => 'محظور';
+  @override
+  String get errorDetails => 'تفاصيل الخطأ';
+  @override
+  String get invalidApiKeyMessage =>
+      'مفتاح API غير صالح أو منتهي الصلاحية.\nيرجى التواصل مع مزود الخدمة.';
+  @override
+  String get invalidApiKeyHint => 'تأكد من صلاحية مفتاح الاتصال وأعد المحاولة';
+  @override
+  String get versionDetails => 'تفاصيل الإصدار';
+  @override
+  String get currentVersion => 'الإصدار الحالي';
+  @override
+  String get requiredVersion => 'الإصدار المطلوب';
+  @override
+  String get updateAppHint => 'يرجى تحديث التطبيق للوصول إلى هذه الخدمة';
+
+  @override
+  String get loadingStepIdentity => 'جارٍ التحقق من الهوية';
+  @override
+  String get loadingStepResources => 'جارٍ تحميل الموارد';
+  @override
+  String get loadingStepEnvironment => 'جارٍ تهيئة البيئة';
+  @override
+  String get loadingStepServer => 'جارٍ الاتصال بالخادم';
+  @override
+  String get loading => 'جارٍ التحميل';
+  @override
+  String get loadingBadge => 'تحميل';
+  @override
+  String get loadingProgress => 'تقدم التحميل';
+
+  @override
+  String get saveFile => 'حفظ الملف';
+  @override
+  String get saveFileSubtitle => 'راجع تفاصيل الملف واختر مكان الحفظ';
+  @override
+  String get incomingFile => 'وارد';
+  @override
+  String get fileName => 'اسم الملف';
+  @override
+  String get fileNameHint => 'أدخل اسم الملف';
+  @override
+  String get fileNameTip => 'يمكنك تغيير اسم الملف قبل الحفظ';
+  @override
+  String get saving => 'جارٍ الحفظ...';
+  @override
+  String get saved => 'تم الحفظ';
+  @override
+  String get saveFailed => 'حدث خطأ';
+
+  @override
+  String get qrPointCamera => 'وجه الكاميرا الى رمز الاستجابة السريع';
+  @override
+  String get qrTroubleReading => 'هل تعاني من مشكلة في القراءة؟';
+  @override
+  String get qrHowToUse => 'كيفية استخدام الماسح';
+  @override
+  List<String> get qrTips => const [
+    'اجعل الرمز بالكامل داخل الإطار.',
+    'ثبّت الهاتف على بعد 15–30 سم من الرمز.',
+    'شغّل الفلاش في الإضاءة المنخفضة.',
+    'تجنب الانعكاسات واللمعان على الرمز.',
+  ];
+  @override
+  String get cameraError => 'خطأ في الكاميرا';
+  @override
+  String get qrScanner => 'ماسح رمز الاستجابة السريع';
+  @override
+  String get simulateScan => 'محاكاة المسح';
+
+  @override
+  String get selectThisLocation => 'اختر هذا الموقع';
+  @override
+  String get setLocation => 'تحديد الموقع';
+}

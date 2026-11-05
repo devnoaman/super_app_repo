@@ -28,5 +28,11 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSCameraUsageDescription</key>
+	<string>This app needs camera access to scan QR codes.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>This app needs location access to get your location</string>
+	<key>NSLocationUsageDescription</key>
+	<string>This app needs location access to get your location</string>
 </dict>
 </plist>

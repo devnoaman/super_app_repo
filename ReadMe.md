@@ -18,7 +18,9 @@ The repository functionality is distributed across three core packages in the `p
 - **Responsibility**: Contains data models, events, and constants shared between the Super App, Mini Apps, and the Bridge. It has ZERO dependencies on Flutter UI or native plugins, making it lightweight.
 - **Key Components**:
   - `AppConfig`: Defines the configuration passed from Super App to Mini App (User ID, Theme, Locale, API Endpoints).
-  - `ShellEvent`: The base class for all events sent from the Shell to the Mini App (e.g., `PictureTakenEvent`, `LocationUpdateEvent`).
+  - `Capabilities` / `ShellCapability`: The catalog of operations a mini app can ask the shell for (`pickImage`, `scanQr`, `share`, ...), each with its permission and JSON codecs.
+  - `ShellException` / `ShellErrorCode`: How failures (`cancelled`, `permissionDenied`, ...) reach the mini app.
+  - `ShellEvent`: Host-pushed events.
   - `MiniAppEntity`: Metadata for a Mini App (ID, Name, Icon, URL).
 - **Usage**: Import this in every project to ensure type safety when passing data around.
 
@@ -27,10 +29,10 @@ The repository functionality is distributed across three core packages in the `p
 
 - **Responsibility**: Abstract the specific implementation of "Shell" services. It allows the Mini App to say "I want the camera" without worrying if it's running inside a WebView or as a standalone app.
 - **Key Components**:
-  - `ShellService` (Interface): Defines methods like `requestCamera()`, `requestScanner()`, `events` (Stream).
-  - `getPlatformShellService()`: A factory function that **automatically** returns the correct implementation:
-    - **Web**: Returns `WebShellService` (Communicates via JS Bridge).
-    - **Mobile**: Returns `MobileShellService` (Communicates via `AppOperations`).
+  - `ShellService` (Interface): `invoke(capability, request)` plus typed shortcuts (`await shell.pickImage()`, `shell.share(...)`), `config`, `runtime`, `launchRoute`, `hostId`.
+  - `getShellService()`: A factory function that **automatically** returns the correct implementation:
+    - **Web**: Returns `WebShellService` (one `shellInvoke` JS handler; the result comes back as the Promise value).
+    - **Mobile**: Returns `MobileShellService` (runs the same handlers in-process through `CapabilityRegistry`).
 - **Usage**: Mini Apps depend on this package to interact with the outside world. They should **never** directly depend on native plugins like `image_picker` if they want to remain compatible with the Super App Shell.
 
 ### 3. `super_app_manager`
@@ -38,7 +40,8 @@ The repository functionality is distributed across three core packages in the `p
 
 - **Responsibility**: Contains the **heavy implementation** of native features and the hosting logic. It includes the actual code that opens the camera, scans QR codes, or manages the WebView.
 - **Key Components**:
-  - `AppOperations`: The central registry for native actions (`openCamera`, `openScanner`).
+  - `CapabilityRegistry` + `CapabilityHandler`s: The native implementation of every capability (`PickImageHandler`, `ShareHandler`, ...), used by both the host WebView and standalone mini apps.
+  - `ShellContext`: Gives handlers a `BuildContext` (host or standalone navigator).
   - `MiniAppHostScreen`: The UI widget that hosts a Web Mini App inside the Super App.
   - **Native Plugin Management**: This package aggregates dependencies like `image_picker`, `mobile_scanner`, `geolocator`.
 - **Usage**:
@@ -81,8 +84,8 @@ dependencies:
 Your `main.dart` needs to handle initialization differently depending on the platform, but `super_app_bridge` makes this easy.
 
 **Key Requirements:**
-1. **Initialize ShellService**: Use `getPlatformShellService()`.
-2. **Register Navigator Key**: (Critical for Standalone Mobile) Create a `GlobalKey<NavigatorState>` and allow `AppOperations` to use it. This ensures native dialogs (like the QR Scanner) have a valid context.
+1. **Initialize ShellService**: Use `getShellService()`.
+2. **Register Navigator Key**: (Critical for Standalone Mobile) Create a `GlobalKey<NavigatorState>` and set `ShellContext.navigatorKey`. This ensures native dialogs (like the QR Scanner) have a valid context.
 
 **Template `main.dart`:**
 ```dart
@@ -96,47 +99,78 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // 2. Register key with AppOperations for standalone mobile support
-  AppOperations.navigatorKey = navigatorKey;
+  // 2. Register key so shell handlers can show UI when standalone
+  ShellContext.navigatorKey = navigatorKey;
 
   // 3. Get the correct shell service (Web or Mobile)
-  final shellService = getPlatformShellService(apiKey: 'YOUR_API_KEY');
+  final shellService = getShellService();
 
   runApp(MyMiniApp(shellService: shellService));
 }
 
-class MyMiniApp extends StatelessWidget {
+class MyMiniApp extends StatefulWidget {
   final ShellService shellService;
 
   const MyMiniApp({super.key, required this.shellService});
 
   @override
+  State<MyMiniApp> createState() => _MyMiniAppState();
+}
+
+class _MyMiniAppState extends State<MyMiniApp> {
+  // 5. Lets the host app bar react to scrolling
+  late final _scroll = ShellScrollReporter(widget.shellService);
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: navigatorKey, // 4. Pass key to MaterialApp
-      home: HomeScreen(shellService: shellService),
+      navigatorObservers: [_scroll],
+      builder: (context, child) => _scroll.wrap(child!),
+      home: HomeScreen(shellService: widget.shellService),
     );
   }
 }
 ```
 
+A Flutter web mini app draws into a canvas, so the host can't see it scroll. `ShellScrollReporter` reports the vertical offset of the visible page (re-checked after every push / pop) so the host's app bar knows when content is under it (`MiniAppBarDetails.isScrolled`). Without it the host falls back to estimating from touch movement. HTML mini apps need nothing — the host reads real page scrolling.
+
 ### Step 4: Using Features
 Inside your screens, use `shellService` to request actions.
 
+Every operation returns its result directly, or throws `ShellException`:
+
 ```dart
-// Request Camera
-widget.shellService.requestCamera();
-
-// Request Scanner
-widget.shellService.requestScanner();
-
-// Listen for Results
-widget.shellService.events.listen((event) {
-  if (event is PictureTakenEvent) {
-    print("Photo received: ${event.base64Data}");
-  }
-});
+try {
+  final base64Image = await shell.pickImage();
+  final code = await shell.scanQr();
+  final point = await shell.pickLocation();
+  await shell.share('Hello', subject: 'Hi');
+} on ShellException catch (e) {
+  if (e.isCancelled) return;          // user dismissed the picker
+  showError(e.code, e.message);       // permissionDenied, notSupported, failed, ...
+}
 ```
+
+`getShellService` also registers the service as `ShellService.instance`, so code that never received it — e.g. a feature package the app only calls into — can use it directly:
+
+```dart
+// anywhere, after getShellService() ran in main()
+final shell = ShellService.instance;
+final config = shell.config.value;          // or ValueListenableBuilder(valueListenable: shell.config, ...)
+await shell.scanQr();
+
+// Riverpod, without the app having to set it:
+final shellServiceProvider = Provider<ShellService>((_) => ShellService.instance);
+```
+
+In tests, swap it with `ShellService.instance = FakeShell();`.
+
+The mini app must declare each capability's permission (`camera`, `scan`, `location`, `fileSave`, `share`, `uri`, `drafts`, `outbox`, `auth`) in its `MiniAppEntity.requiredPermissions`, otherwise the host answers `permissionDenied`.
+
+The old `requestCamera()` / `events` style still works but is deprecated.
+
+> **API key (deprecated).** Mini apps no longer need a key. The host shows the mini app on its first bridge call, which `getShellService()` makes on start. The key used to ship inside the mini app's public JavaScript, so it never protected anything; what restricts the bridge is the [origin policy](#-bridge-origin-policy). `getShellService(apiKey:)`, `getPlatformShellService()`, `shell.verify()` and the catalog's `api_key` still work. If a catalog entry still sets `api_key`, the mini app must send that key with `verify()` before it is shown. Keep passing the key and calling `verify()` until every host version your mini app runs in has been updated, because older hosts still require it.
 
 ### Step 5: Android/iOS Configuration
 Since `super_app_manager` brings in native plugins (Camera, Location, etc.), you must configure your native project files even if you only write Dart code.
@@ -158,18 +192,409 @@ Ensure permissions are merged or added if necessary (usually handled by plugins 
 
 ---
 
-## 🚀 Running Your Mini App
+## 🧩 Adding a Capability
 
-**Option A: Standalone Mobile**
-1. `cd apps/my_new_mini_app`
-2. `flutter run` (Select iOS or Android simulator/device)
-*This uses `MobileShellService` + `AppOperations`.*
+A capability is one operation mini apps can ask the shell for. Adding one takes three steps:
 
-**Option B: In Super App (Simulated)**
-Currently, to test inside the Super App, you must build the Mini App for Web and host it, then point the Super App to that URL.
-1. `cd apps/my_new_mini_app`
-2. `flutter run -d chrome --web-port=8080` (Debug mode)
-*This uses `WebShellService` + JS Bridge.*
+**1. Define it** in `packages/super_app_common/lib/capabilities/capabilities.dart`:
+
+```dart
+static final pickContact = ShellCapability<void, String>(
+  name: 'pickContact',          // wire name, unique
+  permission: 'contacts',       // mini apps declare this in requiredPermissions
+  encodeRequest: (_) => null,
+  decodeRequest: (_) {},
+  encodeResult: (phone) => phone,
+  decodeResult: (json) => json as String,
+);
+```
+
+Use small request/result classes with `toJson`/`fromJson` for anything structured (see `ShareRequest`). Send bytes as base64.
+
+**2. Implement it** as a handler in `packages/super_app_manager/lib/src/capabilities/handlers/` and add it to `defaultCapabilityHandlers()`. Host-specific features can instead be registered from the host app with `CapabilityRegistry.instance.register(...)`.
+
+```dart
+class PickContactHandler extends CapabilityHandler<void, String> {
+  const PickContactHandler();
+
+  @override
+  ShellCapability<void, String> get capability => Capabilities.pickContact;
+
+  @override
+  Future<String?> handle(ShellContext ctx, void request) async {
+    // ctx.requireContext for UI; return null when the user cancels,
+    // throw ShellException(ShellErrorCode.notSupported) when unavailable.
+  }
+}
+```
+
+**3. (Optional) add a shortcut** to `ShellOperations` in `packages/super_app_bridge/lib/src/shell_operations.dart`:
+
+```dart
+Future<String> pickContact() => invoke(Capabilities.pickContact, null);
+```
+
+That's it: the web bridge (`shellInvoke`), the standalone mobile shell, permission checks, error handling and `[miniapp:...]` debug logging all work without further changes. Add a codec round-trip case to `packages/super_app_manager/test/capability_registry_test.dart`.
+
+> Old mini apps that still use the per-operation handlers (`openCamera`, `onShare`, ...) are served by `LegacyBridgeAdapter`, which runs on top of the same registry. New capabilities are only available through `shellInvoke`.
+
+## 📝 Drafts
+
+Mini apps keep unfinished work (forms, messages, carts) in the **host**, not in WebView storage — which is shared by every mini app on the same origin, can be evicted by iOS, and differs between web and standalone runs.
+
+Drafts are scoped to **user × mini app × service × id**. The host derives the user (from `AppConfig.userId`) and the mini app (the verified one calling), never from the request, so a mini app can't read another app's or another user's drafts.
+
+**Mini app** (needs the `drafts` permission):
+
+```dart
+final booking = ShellService.instance.drafts('booking');
+
+await booking.save('trip-1', form.toJson(), title: 'Trip to Istanbul');   // create / replace
+final draft = await booking.get('trip-1');      // Draft? — data, title, schemaVersion, updatedAt
+final drafts = await booking.list();             // newest first, without data
+await booking.delete('trip-1');                  // after a successful submit
+await booking.clear();
+
+final everything = await ShellService.instance.listAllDrafts(); // every service
+```
+
+- Autosave with a debounce (~600 ms) while the user types; delete on submit.
+- `ttl:` expires a draft automatically; bump `schemaVersion:` when the shape of `data` changes and migrate / drop old drafts on `get`.
+- Keep files out of drafts: save them with `saveFile` and store the file name.
+
+**Host** — SQLite by default (`super_app_drafts.db`), configurable:
+
+```dart
+SuperAppDrafts.storage = MyEncryptedDraftStorage();   // implement DraftStorage
+SuperAppDrafts.limits = const DraftLimits(maxDraftBytes: 256 * 1024, maxDraftsPerMiniApp: 100);
+
+await SuperAppDrafts.storage.clear(userId: user.id);     // on logout
+await SuperAppDrafts.storage.clear(miniAppId: app.id);   // when a mini app is removed
+```
+
+Defaults: 512 KB per draft, 200 drafts per user per mini app, 128-char `service` / `id`. Violations reach the mini app as `ShellException(failed)`.
+
+---
+
+## 📴 Offline Mini Apps
+
+Three pieces, usable separately: **offline bundles** so a mini app opens without a network, **online status** pushed to mini apps, and an **outbox** that sends requests once the device is back online.
+
+### Offline bundles
+
+Give the catalog entry an `offline` bundle — a zip of the web build with `index.html` at its root:
+
+```json
+"offline": {"url": "https://cdn.example.com/events-1.4.0.zip", "version": "1.4.0", "sha256": "635f7b…"}
+```
+
+Build one with `melos run pack:mini` (or `tool/pack_mini_app.sh [mini_app_dir] [out_dir]`). It runs `flutter build web --no-web-resources-cdn` (so CanvasKit is bundled, not fetched from a CDN), zips it, and prints the SHA-256 plus the entry above. `BUILD_ARGS=--no-tree-shake-icons` is needed for `camera_mini_app`.
+
+**WebAssembly**: add `--wasm` to `BUILD_ARGS`. The bundle then contains a WebAssembly build and a JavaScript fallback. Android WebViews with Chrome 119 or newer should run WebAssembly (the test emulator has Chrome 113, which falls back to JavaScript). iOS runs JavaScript unless the mini app opts WebKit in with `wasmAllowList: {webkit: true}` in a custom `web/flutter_bootstrap.js`; that's tested on iOS 26.5. Don't use `flutter run --wasm` with the default bootstrap: its debug build has no JavaScript fallback, so iOS and older Android WebViews fail to load it. Details are in [`docs/MINI_APP_AI_CONTEXT.md`](docs/MINI_APP_AI_CONTEXT.md#webassembly-builds).
+
+What the host does when the mini app opens:
+
+| Installed bundle | Online | Loads from |
+|---|---|---|
+| the declared `version` | either | disk |
+| older version / none | yes | the mini app's `url`, installing the bundle in the background for next time |
+| older version | no | disk (the older version) |
+| none | no | the `url` (fails → the usual error screen) |
+
+Call `SuperAppOffline.preload(catalog)` after fetching the catalog so mini apps work offline before their first launch.
+
+- Installs download over https (http only in debug), verify the SHA-256, reject zips with paths escaping the bundle, and only become visible once fully extracted. The previous version is kept; older ones are deleted.
+- Each mini app gets its own origin, so storage stays separate: `miniapp://<key>/` on iOS (`WKURLSchemeHandler`), and `https://<key>.miniapp.internal/` on Android (intercepted; Android gives custom schemes an opaque origin, which breaks `fetch` and storage). Links within the bundle stay in the mini app; path routes fall back to `index.html`.
+- On iOS the host also injects a small `fetch` wrapper: WebKit gives custom-scheme responses no status or headers, which Flutter's engine treats as a failed CanvasKit download.
+- The bundle must not need the network to start. Roboto is bundled, but Flutter fetches fallback fonts for other scripts (Arabic, CJK, emoji) from Google's CDN: declare fonts covering the languages you show as assets. Call APIs through the outbox or with your own offline handling.
+
+### Online status
+
+`AppConfig.isOnline` is pushed to mini apps whenever connectivity changes (`connectivity_plus`; a connection doesn't guarantee your server is reachable).
+
+```dart
+final shell = ShellService.instance;
+shell.isOnline;                          // current value
+shell.config.addListener(() => setState(() {}));   // react to changes
+```
+
+On the host: `SuperAppConnectivity.isOnline` (a `ValueListenable<bool>`); `SuperAppConnectivity.debugSetOnline(false)` simulates offline.
+
+### Outbox
+
+For requests that must eventually reach the server (feedback, likes, form submits). The host sends them right away when it can, otherwise when the device reconnects or the app next starts — even if the mini app was closed.
+
+**Mini app** (needs the `outbox` permission):
+
+```dart
+final item = await shell.enqueueRequest(OutboxRequest(
+  url: 'https://api.events.example.com/feedback',
+  headers: {'content-type': 'application/json', 'authorization': 'Bearer $token'},
+  body: jsonEncode({'text': text}),
+  service: 'feedback',           // same-service requests are sent in order
+  id: 'feedback-$draftId',       // optional; reusing a pending id replaces it
+));
+
+shell.outboxChanges.listen((item) => …);       // sent / failed while open
+final items = await shell.listOutbox(service: 'feedback');   // incl. results
+await shell.removeOutboxItem(item.id);         // cancel, or clear a result
+await shell.flushOutbox();                     // retry now, ignoring backoff
+```
+
+- Each request carries an `Idempotency-Key` header (its id) unless you set one, so the server can drop duplicates when a response was lost and the request is retried.
+- 2xx → `sent`. 408, 429 and 5xx (and network errors) are retried with exponential backoff from 5 s up to 1 h, honoring `Retry-After`, up to 8 attempts. Other 4xx → `failed` immediately (e.g. an expired token: queue it again with a new one).
+- Results stay listable for 7 days, then are deleted.
+
+**Host**:
+
+```dart
+SuperAppOutbox.start();   // in main(): replays what's left from the last run
+SuperAppOutbox.allowUrl = (app, url) =>
+    SuperAppOutbox.sameHostAsMiniApp(app, url) || url.host == 'api.example.com';
+await SuperAppOutbox.storage.clear(userId: user.id);   // on logout
+```
+
+By default a mini app may only queue requests to its own host and subdomains. Requests are stored in SQLite (`super_app_outbox.db`) including headers — implement `OutboxStorage` to encrypt them. Limits (`OutboxLimits`): 1 MB body, 500 pending per user per mini app. Requests go out while the app is running; there's no background task scheduling.
+
+---
+
+## 🔐 Sign-in (SSO)
+
+The user signs in once, to the Super App. Mini apps never show a login screen. The first time a mini app asks, the user sees a consent sheet ("Events wants to sign you in: your account ID, your name and photo · Allow"). After that, sign-in is silent.
+
+**Mini app:**
+
+```dart
+// Recommended when you have a backend: a one-time code it redeems
+// server-to-server with the identity provider (like OAuth's code flow).
+final code = await shell.authorize(scopes: ['profile']);
+await myApi.post('/session', body: {'code': code.code});
+
+// No backend: a short-lived token for your own API.
+final token = await shell.getAccessToken(scopes: ['profile']);
+http.get(uri, headers: token.authorizationHeader);
+
+shell.sessionChanges.listen((userId) => signOutLocally()); // null = signed out
+```
+
+Errors (`ShellException`): `cancelled` (the user declined), `unauthenticated` (nobody is signed in to the Super App), `permissionDenied` (missing `auth` permission, or a scope that isn't in `auth_scopes`), `notSupported` (outside the Super App, or the host has no provider). Outside the Super App (`shell.isInSuperApp == false`), use your own login redirect against the same identity provider. If the browser already has a session there, the user still isn't asked to sign in again.
+
+**Host:**
+
+```dart
+SuperAppAuth.provider = MyIdpAuthProvider();   // implements SuperAppAuthProvider
+// catalog entry: "required_permissions": [..., "auth"], "auth_scopes": ["profile", "phone"]
+```
+
+- `SuperAppAuthProvider.authorize(grant)` / `accessToken(grant)` get credentials for `grant.miniApp`, `grant.userId` and `grant.scopes` from your identity provider, using the host's own session. Typically that's an authorization code for the mini app's OAuth client, and OAuth token exchange (RFC 8693) for an access token whose audience is the mini app's API. The demo host uses `DemoAuthProvider`, which issues random strings that no backend accepts.
+- Consent is remembered per user, mini app and scope in `SuperAppAuth.consent` (SQLite by default). Revoke it from your settings with `SuperAppAuth.consent.revoke(userId, miniAppId: id)`. Replace the sheet with `SuperAppManagerUi(authConsent: ...)`, and label custom scopes by overriding `authScopeLabel` in `SuperAppManagerStrings`.
+- Access tokens are cached until a minute before they expire (`SuperAppAuth.refreshMargin`). Codes are never cached.
+- When `config.userId` changes (sign-out sets it to `''`, or another account signs in), open mini apps get `SessionChangedEvent` and the previous user's tokens are dropped. Also call `SuperAppAuth.clearTokens()` on sign-out.
+
+`AppConfig.exchangeToken` is deprecated. It's the user's full session token, sent to every mini app. It still works so existing mini apps keep running, but new mini apps should use `authorize` / `getAccessToken`.
+
+---
+
+## 🔗 Deep Links into Mini Apps
+
+Link format: `superapp://m/<miniAppId>/<route>?<query>#<fragment>`, e.g. `superapp://m/dev-mini-app/settings?tab=privacy`. `MiniAppDeepLink.parse` also accepts `https://<host>/m/<id>/...` for hosts you pass in `hosts` (universal links / app links).
+
+**Host** (`apps/super_app_mobile/lib/features/deep_links/deep_link_handler.dart`):
+
+- Listens to `app_links` (cold start and while running). Flutter's own deep linking is turned off (`FlutterDeepLinkingEnabled` in `Info.plist`, `flutter_deeplinking_enabled` in `AndroidManifest.xml`) so the router doesn't also handle the link.
+- If the mini app is already open, `MiniAppHostScreen.navigate(id, route)` delivers the route without reloading. If the mini app doesn't handle it (returns `false`), or another mini app is open, the host returns to the first route and opens `MiniAppHostScreen(miniApp:, initialRoute: route)`.
+- Unknown ids show a snackbar.
+
+Routes are validated with `MiniAppDeepLink.normalizeRoute`. A route must be an in-app path starting with a single `/`, with no scheme or host, no backslashes or control characters, and at most 2048 characters. A link can never change which URL the WebView loads.
+
+**Mini app**:
+
+```dart
+MaterialApp(
+  initialRoute: shellService.launchRoute,          // null when not launched from a link
+  onGenerateRoute: (s) => switch (Uri.parse(s.name ?? '/').path) {
+    '/settings' => MaterialPageRoute(settings: s, builder: (_) => const SettingsScreen()),
+    _ => null,
+  },
+);
+
+shellService.events.listen((e) {
+  if (e is NavigateEvent) navigatorKey.currentState?.pushNamed(e.route);
+});
+```
+
+`launchRoute` is read synchronously from `window.superAppHost`, which the host sets before any page script runs. Treat the route like user input: it contains whatever the link contained, including the query.
+
+### Several super apps on one device
+
+Each super app built on this package must use its own scheme. On Android, two apps claiming the same scheme get an "Open with…" chooser; on iOS, the link goes to whichever app the system picks. Configure the host once in `main()`:
+
+```dart
+SuperAppHost.id = (await PackageInfo.fromPlatform()).packageName; // e.g. com.acme.bank
+SuperAppHost.deepLinkScheme = 'acmebank';           // acmebank://m/<id>/<route>
+SuperAppHost.deepLinkHosts = {'acmebank.com'};      // optional verified https links
+```
+
+The same scheme is set natively:
+- iOS: `DEEP_LINK_SCHEME` in `ios/Flutter/Debug.xcconfig` and `Release.xcconfig`, used by `CFBundleURLTypes` in `Info.plist`.
+- Android: `manifestPlaceholders["deepLinkScheme"]` in `android/app/build.gradle.kts`, used by the intent filter (`host="m"`) in `AndroidManifest.xml`.
+
+For links shared publicly (SMS, email, web), prefer `https://<your domain>/m/<id>/...` as Universal Links (`apple-app-site-association`) and verified App Links (`assetlinks.json`). The domain proves which app owns the link, so it can't collide.
+
+Mini apps see the host as `ShellService.hostId` (from `window.superAppHost.host`). It's useful when one mini app runs inside several super apps. Everything else (offline bundles, drafts, outbox, WebView storage) is already per app, because each app has its own sandbox.
+
+---
+
+## ♻️ Keeping Closed Mini Apps Warm
+
+Starting a Flutter web mini app in a WebView takes 0.5–5 s, mostly engine start-up. So when the user closes a mini app, `MiniAppHostScreen` parks its WebView (`InAppWebViewKeepAlive`) instead of destroying it. Reopening it within the keep-alive time reattaches the same page in a few milliseconds: no reload, and no verifying overlay.
+
+```dart
+SuperAppKeepAlive.duration = const Duration(minutes: 3); // default; Duration.zero turns it off
+SuperAppKeepAlive.maxEntries = 3;                        // default; the oldest is destroyed first
+SuperAppKeepAlive.clear();                               // destroy all parked WebViews (or one: miniAppId:)
+```
+
+A parked WebView is destroyed when its time runs out, when more than `maxEntries` are parked, on memory pressure, when its web content process crashes, or when the catalog entry changes (e.g. a new version). It's also destroyed when the signed-in user changes: `MiniAppHostScreen` does this when `config.userId` changes, and the demo's `AppConfigNotifier.setUser` calls `SuperAppKeepAlive.clear()`. Call it yourself on sign-out.
+
+**Mini app side.** It gets `onVisibilityChanged(false)` when parked and `onVisibilityChanged(true)` when reopened, after a fresh `onConfigChanged`. A deep link to a parked mini app arrives as `NavigateEvent`, like when it's open; opened from the catalog, it stays where the user left it. On Android, the WebView's timers are also paused while parked.
+
+```dart
+shellService.visibilityChanges.listen((visible) => visible ? resume() : pause());
+```
+
+While parked, capabilities that show UI (pickers, scanner, consent, save file) fail, because there's no screen to show them on.
+
+---
+
+## 🔒 Bridge Origin Policy
+
+Bridge handlers only answer the mini app's own page. `MiniAppHostScreen` sets `javaScriptHandlersForMainFrameOnly` and `javaScriptHandlersOriginAllowList` (from `flutter_inappwebview` 6.2.0-beta.3), and every handler also checks `BridgeOriginPolicy.allows`. Calls from iframes or from other origins (e.g. after a redirect) throw `Bridge access denied`. The Dart check is required because iOS ignores `javaScriptHandlersForMainFrameOnly` in this beta.
+
+Allowed origins are the mini app's `url` and, for offline bundles, the local bundle origin (`miniapp://<key>` on iOS, `https://<key>.miniapp.internal` on Android).
+
+---
+
+## 🎨 Custom Screens, Dialogs & Sheets
+
+Any UI `super_app_manager` shows can be replaced by providing a `SuperAppManagerUi`. Builders you leave `null` keep the built-in UI. Put the scope above your navigator (e.g. `MaterialApp.builder`) to apply it everywhere, or around a single `MiniAppHostScreen`.
+
+```dart
+SuperAppManagerUiScope(
+  ui: SuperAppManagerUi(
+    // In-place screens
+    appBar: (context, bar) => MyBar(bar.miniApp, onInfo: bar.showInfo, onClose: bar.close),
+    loading: (context, app) => MyLoading(app),
+    verifying: (context, app) => const MySpinner(),
+    error: (context, e) => MyError(e.message, onRetry: e.retry),
+    unauthorized: (context, u) => MyBlocked(u.reason, onClose: u.close),
+
+    // Prompts: present however you like and resolve with the result
+    externalLink: (context, app, uri) async => await showMyConfirm(context, uri) ?? false,
+    saveFile: (context, file) async {
+      final name = await showMyRenameSheet(context, file.suggestedFileName);
+      if (name == null) return false;          // cancelled
+      await file.save(name);                   // built-in saving
+      return true;
+    },
+    scanQr: (context) => Navigator.push<String>(context, MaterialPageRoute(builder: (_) => MyScanner())),
+    pickLocation: (context) => showMyMapPicker(context),     // Future<GeoPoint?>
+    miniAppInfo: (context, info) => showMyAboutSheet(context, info.miniApp),
+  ),
+  child: ...,
+)
+```
+
+| Builder | Shown when | Gets |
+|---|---|---|
+| `appBar` | `HostScreenType.embedded` | `miniApp`, `isScrolled`, `showInfo`, `reload`, `close` |
+| `loading` / `verifying` | page is loading / loaded, waiting for the mini app's first bridge call | `miniApp` |
+| `error` | page failed to load | `miniApp`, `message`, `retry` |
+| `unauthorized` | unsupported version, or a wrong key when the catalog still sets the deprecated `api_key` | `miniApp`, `reason`, `close` |
+| `externalLink` | a link would leave the mini app | `miniApp`, `uri` → `bool` |
+| `saveFile` | `shell.saveFile` | `suggestedFileName`, `bytes`, `save()` → `bool` |
+| `scanQr` | `shell.scanQr` | → `String?` |
+| `pickLocation` | `shell.pickLocation` | → `GeoPoint?` |
+| `miniAppInfo` | "About app" | `miniApp`, `reload` |
+| `sendReport` | "Send report" on the error / unauthorized screens | `miniApp`, `kind`, `message`, `reason` |
+
+The built-in error and unauthorized screens only show "Send report" when `sendReport` is set — deliver the report to your backend and resolve `true`; `false` (or a throw) shows a "couldn't send" message instead of the success dialog.
+
+Returning `null` / `false` from a prompt reaches the mini app as `ShellException(cancelled)`.
+
+> `MiniAppHostScreen(loadingScreenBuilder:, errorScreenBuilder:, unauthorizedScreenBuilder:, appBarBuilder:)` are deprecated. They still work and take precedence over the scope.
+
+## 🌐 Translating Shell UI
+
+Every string `super_app_manager` shows (loading / error screens, save sheet, scanner, location picker, external-link dialog, ...) comes from `SuperAppManagerStrings`. English and Arabic are built in.
+
+Register the delegate in the host (and in standalone mini apps):
+
+```dart
+MaterialApp(
+  localizationsDelegates: [
+    const SuperAppManagerLocalizations(),
+    ...GlobalMaterialLocalizations.delegates,
+  ],
+  supportedLocales: const [Locale('ar'), Locale('en')],
+)
+```
+
+**Adding a language** needs no package change. Extend a built-in class, so anything you don't translate yet falls back to it, and pass it in `locales`:
+
+```dart
+class TurkishStrings extends SuperAppManagerStringsEn {
+  const TurkishStrings();
+  @override String get cancel => 'İptal';
+  @override String get proceed => 'Devam et';
+  @override String externalLinkTitle(String appName) => '$appName uygulamasından çıkılıyor';
+}
+
+const SuperAppManagerLocalizations(
+  locales: {'tr': TurkishStrings()},   // 'pt_BR'-style tags also work and win over 'pt'
+)
+// + add Locale('tr') to supportedLocales
+```
+
+**Changing a built-in string** works the same way: `locales: {'ar': MyArabic()}` with `class MyArabic extends SuperAppManagerStringsAr`.
+
+Locales with no match use `fallback` (default `'en'`). Without the delegate, widgets still get the built-in English or Arabic strings.
+
+## 🚀 Developing a Mini App
+
+There are two modes. Use **standalone native** for day-to-day UI and feature work, and **integration** only to check the real bridge (origin checks, config push, permissions, deep links) inside the host.
+
+**Mode 1: Standalone native (no host)**
+
+The mini app runs as a normal Flutter app on a simulator/device. `MobileShellService` runs the `CapabilityRegistry` handlers in-process, so camera, scanner, location, share etc. are real, and hot reload works as usual.
+
+1. Copy the dev config once: `cp apps/camera_mini_app/dev_config.example.json apps/camera_mini_app/dev_config.json` (gitignored; `DEV_EXCHANGE_TOKEN` only matters for mini apps that still read the deprecated `exchangeToken`).
+2. `cd apps/camera_mini_app && flutter run --dart-define-from-file=dev_config.json`
+   (VS Code: "camera app (native, dev config)").
+3. In debug mode a floating panel (bottom right) toggles theme and EN/AR, simulating a host config push.
+
+Supported keys: `DEV_USER_ID`, `DEV_THEME`, `DEV_LOCALE`, `DEV_API_ENDPOINT`, `DEV_EXCHANGE_TOKEN`. Missing keys fall back to defaults (locale falls back to the device locale).
+
+**Mode 2: Integration (mini app inside the host, one command)**
+
+```sh
+melos run dev:host
+# or: tool/dev_mini_app.sh [mini_app_dir] [port]   (defaults: apps/camera_mini_app 55414)
+# pick the host device with HOST_DEVICE=<device id>
+```
+
+This serves the mini app with `flutter run -d web-server` in the background (log: `/tmp/miniapp-dev.log`), waits until it is up, then runs the host with `--dart-define=DEV_MINI_APP_URL=http://localhost:<port>`. The host shows a **"Dev mini app"** card first in the list. Quitting the host stops the web server.
+
+On Android, the script runs `adb reverse tcp:<port> tcp:<port>` so the device loads the mini app from `localhost` too (the VS Code launch config runs the same thing as a pre-launch task). Prefer this over `10.0.2.2` or a LAN IP: over http only `localhost` is a secure context, and the emulator's `10.0.2.2` route is very slow for a debug build's ~1,000 module requests. If you connect a device after launching, run `adb reverse tcp:55414 tcp:55414` yourself.
+- Android emulators need real resources for debug mini apps: give the AVD at least 4 cores and 4 GB of RAM (AVD defaults like 1 core / 1.5 GB leave the WebView stuck on "DDC is about to load").
+- Debug hosts give the WebView a stand-in `navigator.permissions` (Android WebView has none). Without it, debug mini apps crash before `main` in plugins like `geolocator_web`.
+
+- The host runs in the foreground, so `r` / `R` work for it.
+- Reload the mini app with `kill -USR1 $(cat /tmp/miniapp-dev.pid)` (hot reload) or `-USR2` (hot restart). If the WebView doesn't pick up the change, close and reopen the mini app card.
+- VS Code alternative: the **"Mini app + Host"** compound launches both as separate debug sessions. Saving a mini app file hot-reloads it inside the host, keeping state.
+- Hot reload and restart only reach the page that connected to the dev server **last**. Keep the Super App's WebView as the only page: don't open `localhost:<port>` in a browser (the launch config opens a static file for this reason), and reopen the Dev mini app card if you did. Dev-server mini apps are never kept alive, so closing the card drops its page.
+- `flutter run -d web-server` doesn't deliver the rebuild that follows a hot reload; `getShellService()` does it in debug builds, so the change shows without a restart.
+Debug builds log every bridge call and the mini app's console as `[miniapp:<name>]` lines, and the WebView is inspectable from Safari (iOS) / `chrome://inspect` (Android).
 
 ## 📦 Workspace Management (Melos)
 This repo is configured as a Melos workspace.

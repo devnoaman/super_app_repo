@@ -1,57 +1,122 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:super_app_bridge/src/shell_service_interface.dart';
 import 'package:super_app_common/super_app_common.dart';
-
-import 'dart:convert';
-
 import 'package:web/web.dart' as html;
 
-import 'package:flutter/foundation.dart'; // For debugPrint
-
-ShellService getShellService({required String apiKey}) =>
+ShellService getShellService({String? apiKey}) =>
     WebShellService(apiKey: apiKey);
-// JS interop for the callHandler function (remains top-level)
+
+// The InAppWebView bridge object is checked too, for hosts that predate the
+// marker; both are defined before page scripts run.
+ShellRuntime detectShellRuntime() =>
+    globalContext.has(EventsHandler.hostMarker) ||
+        globalContext.has(EventsHandler.handlerName)
+    ? ShellRuntime.superApp
+    : ShellRuntime.browser;
+
 @JS('window.flutter_inappwebview.callHandler')
-external JSPromise _callHandler(JSString handlerName, JSAny? args1);
+external JSPromise<JSAny?> _callHandler(JSString handlerName, JSAny? args1);
 
-/// A service to communicate with the Super App Shell.
+/// Shell for a web mini app loaded inside the Super App's WebView.
 ///
-/// This service encapsulates bridge initialization, handles inbound event
-/// streaming, and provides methods for outbound API calls.
-class WebShellService implements ShellService {
-  String _apiKey = "";
+/// Every capability is one `callHandler('shellInvoke', envelope)` whose
+/// Promise resolves with the response envelope.
+class WebShellService extends ShellService {
+  WebShellService({this.apiKey})
+    : runtime = detectShellRuntime(),
+      launchRoute = _readMarker('launchRoute'),
+      hostId = _readMarker('host') {
+    debugPrint("ShellService: Initializing ($runtime)");
+    _reassembleOnHotReload();
+    if (!isInSuperApp) {
+      _readyCompleter.complete();
+      return;
+    }
+    _initialize();
+    getConfiguration();
+  }
 
-  /// Manages the inbound event stream from the native shell.
+  @Deprecated('See getShellService')
+  final String? apiKey;
+
+  @override
+  final ShellRuntime runtime;
+
+  @override
+  final String? launchRoute;
+
+  @override
+  final String? hostId;
+
+  static Timer? _hotReloadWatch;
+
+  /// With `flutter run -d web-server`, hot reload swaps the code in but its
+  /// rebuild request (`ext.flutter.reassemble`) never reaches the page, so
+  /// the page rebuilds itself when the DDC runtime counts a reload.
+  static void _reassembleOnHotReload() {
+    if (!kDebugMode || kIsWasm || _hotReloadWatch != null) return;
+    final embedder = globalContext['dartDevEmbedder'];
+    if (embedder == null || !embedder.isA<JSObject>()) return;
+    int generation() {
+      final value = (embedder as JSObject)['hotReloadGeneration'];
+      return value != null && value.isA<JSNumber>()
+          ? (value as JSNumber).toDartInt
+          : 0;
+    }
+
+    var seen = generation();
+    _hotReloadWatch = Timer.periodic(const Duration(milliseconds: 300), (_) {
+      final current = generation();
+      if (current == seen) return;
+      seen = current;
+      WidgetsBinding.instance.reassembleApplication();
+    });
+  }
+
+  static String? _readMarker(String key) {
+    final marker = globalContext[EventsHandler.hostMarker];
+    if (marker == null || !marker.isA<JSObject>()) return null;
+    final value = (marker as JSObject)[key];
+    return value != null && value.isA<JSString>()
+        ? (value as JSString).toDart
+        : null;
+  }
+
+  static const _noHost = ShellException(
+    ShellErrorCode.notSupported,
+    'Not running inside a Super App',
+  );
+
   final _eventController = StreamController<ShellEvent>.broadcast();
-
-  /// Completes when the JS bridge is initialized and ready.
   final _readyCompleter = Completer<void>();
+  final _config = ValueNotifier<AppConfig?>(null);
 
-  /// Public stream of events for widgets to listen to.
+  @override
+  ValueListenable<AppConfig?> get config => _config;
+
+  @override
+  bool get canDebugUpdateConfig => false;
+
+  @override
+  void debugUpdateConfig(AppConfig Function(AppConfig current) update) {}
+
   @override
   Stream<ShellEvent> get events => _eventController.stream;
 
-  /// A future that completes when the bridge is ready.
-  /// API methods await this before executing.
+  @override
+  void emitEvent(ShellEvent event) => _eventController.add(event);
+
   @override
   Future<void> get isReady => _readyCompleter.future;
 
-  /// Creates the service and begins initialization.
-  WebShellService({required this.apiKey}) {
-    debugPrint("ShellService: Initializing with API key: $apiKey");
-    _apiKey = apiKey;
-    _initialize();
-  }
-  final String apiKey;
-
   /// Checks if the JS bridge is ready, or waits for the ready event.
   void _initialize() {
-    // Check if the bridge object already exists
     if (html.window.hasProperty(EventsHandler.handlerName.toJS).toDart) {
       debugPrint("ShellService: Bridge found immediately.");
       _registerJsHandlers();
@@ -60,7 +125,6 @@ class WebShellService implements ShellService {
       debugPrint(
         "ShellService: Bridge not found, awaiting platform ready event...",
       );
-      // Listen for the 'flutterInAppWebViewPlatformReady' event
       html.window.addEventListener(
         EventsHandler.platformReady,
         ((html.Event event) {
@@ -72,218 +136,135 @@ class WebShellService implements ShellService {
     }
   }
 
-  /// Registers all the JS functions that the native shell can call.
-  /// These functions pipe data into the event stream.
+  /// Registers the JS functions the host calls to push updates.
   void _registerJsHandlers() {
-    try {
-      // --- Handler for Picture Taken ---
-      globalContext.setProperty(
-        EventsHandler.onPictureTaken.toJS,
-        ((JSString base64) {
-          _eventController.add(PictureTakenEvent(base64.toDart));
-        }).toJS,
-      );
-
-      // --- Handler for Scanner Result ---
-      globalContext.setProperty(
-        EventsHandler.onScanResult.toJS,
-        ((JSString scanData) {
-          _eventController.add(ScannerResultEvent(scanData.toDart));
-        }).toJS,
-      );
-      // --- Handler for File Save Result ---
-      globalContext.setProperty(
-        EventsHandler.onFileSaveResult.toJS,
-        ((JSString result) {
-          _eventController.add(FileSaveResultEvent(result.toDart));
-        }).toJS,
-      );
-
-      // --- Handler for Location Update ---
-      globalContext.setProperty(
-        EventsHandler.onLocationUpdate.toJS,
-        ((JSString jsonLocation) {
-          debugPrint(jsonLocation.toString());
-          try {
-            final data =
-                jsonDecode(jsonLocation.toDart) as Map<String, dynamic>;
-            _eventController.add(LocationUpdateEvent(data['lat'], data['lng']));
-          } catch (e) {
-            _eventController.add(
-              ShellErrorEvent("Failed to parse location data", e),
-            );
-          }
-        }).toJS,
-      );
-      // --- Handler for Launch URI ---
-      globalContext.setProperty(
-        EventsHandler.onLaunchUriCall.toJS,
-        ((JSString uri) {
-          _eventController.add(LaunchUriEvent(Uri.parse(uri.toDart)));
-        }).toJS,
-      );
-
-      debugPrint("ShellService: All JS handlers registered.");
-    } catch (e) {
-      debugPrint("ShellService: Critical error registering JS handlers: $e");
-      _eventController.addError(
-        ShellErrorEvent("Failed to register JS handlers", e),
-      );
-    }
+    globalContext.setProperty(
+      EventsHandler.onConfigChanged.toJS,
+      ((JSString json) {
+        try {
+          _config.value = AppConfig.fromJson(jsonDecode(json.toDart));
+        } catch (e) {
+          emitEvent(ShellErrorEvent("Failed to parse config update", e));
+        }
+      }).toJS,
+    );
+    globalContext.setProperty(
+      EventsHandler.onOutboxChanged.toJS,
+      ((JSString json) {
+        try {
+          emitEvent(
+            OutboxChangedEvent(OutboxItem.fromJson(jsonDecode(json.toDart))),
+          );
+        } catch (e) {
+          emitEvent(ShellErrorEvent("Failed to parse outbox update", e));
+        }
+      }).toJS,
+    );
+    globalContext.setProperty(
+      EventsHandler.onNavigate.toJS,
+      ((JSString route) {
+        emitEvent(NavigateEvent(route.toDart));
+        return true.toJS;
+      }).toJS,
+    );
+    globalContext.setProperty(
+      EventsHandler.onSessionChanged.toJS,
+      ((JSString? userId) {
+        emitEvent(SessionChangedEvent(userId?.toDart));
+      }).toJS,
+    );
+    globalContext.setProperty(
+      EventsHandler.onVisibilityChanged.toJS,
+      ((JSBoolean visible) {
+        emitEvent(VisibilityChangedEvent(visible.toDart));
+      }).toJS,
+    );
+    debugPrint("ShellService: JS handlers registered.");
   }
 
-  /// Cleans up resources, primarily the stream controller.
+  double? _reportedOffset;
+
+  @override
+  void reportScrollOffset(double pixels) {
+    final offset = pixels.clamp(0, double.infinity).roundToDouble();
+    if (offset == _reportedOffset) return;
+    final setOffset = EventsHandler.setScrollOffset.toJS;
+    // Older hosts don't inject it.
+    if (!globalContext.hasProperty(setOffset).toDart) return;
+    _reportedOffset = offset;
+    globalContext.callMethod(setOffset, offset.toJS);
+  }
+
   @override
   void dispose() {
     _eventController.close();
+    _config.dispose();
   }
 
-  // --- Outbound API Methods ---
-
-  /// Verifies the mini-app with the shell using a secret API key.
   @override
-  Future<void> verify() async {
-    await isReady; // Ensures bridge is ready before calling
-    try {
-      debugPrint("ShellService: Sending API key...");
-      await _callHandler(EventsHandler.verifyApiKey.toJS, _apiKey.toJS).toDart;
-    } catch (e) {
-      debugPrint("Error: Could not send API key. $e");
-      _eventController.add(ShellErrorEvent("API key verification failed", e));
-    }
-  }
-
-  /// Requests the native shell to open the camera.
-  @override
-  Future<void> requestCamera() async {
+  Future<Res> invoke<Req, Res>(
+    ShellCapability<Req, Res> capability,
+    Req request,
+  ) async {
+    if (!isInSuperApp) throw _noHost;
     await isReady;
+    final JSAny? raw;
     try {
-      debugPrint("ShellService: Requesting camera...");
-      await _callHandler(
-        EventsHandler.openCmera.toJS,
-        'from-flutter-web'.toJS,
+      raw = await _callHandler(
+        EventsHandler.shellInvoke.toJS,
+        jsonEncode(ShellEnvelope.request(capability, request)).toJS,
       ).toDart;
     } catch (e) {
-      debugPrint("Error: Could not request camera. $e");
-      _eventController.add(ShellErrorEvent("Camera request failed", e));
+      throw ShellException(ShellErrorCode.failed, 'Bridge call failed: $e');
     }
-  }
-
-  /// Requests the native shell to open the scanner.
-  @override
-  Future<void> requestScanner() async {
-    await isReady;
-    try {
-      debugPrint("ShellService: Requesting scanner...");
-      await _callHandler(
-        EventsHandler.openScanner.toJS,
-        'from-flutter-web'.toJS,
-      ).toDart;
-    } catch (e) {
-      debugPrint("Error: Could not request scanner. $e");
-      _eventController.add(ShellErrorEvent("Scanner request failed", e));
-    }
-  }
-
-  /// Requests the native shell to open the scanner.
-  @override
-  Future<void> requestLocation() async {
-    await isReady;
-    try {
-      debugPrint("ShellService: Requesting location...");
-      await _callHandler(
-        EventsHandler.openLocationPicker.toJS,
-        'from-flutter-web'.toJS,
-      ).toDart;
-    } catch (e) {
-      debugPrint("Error: Could not request scanner. $e");
-      _eventController.add(
-        ShellErrorEvent("Location Picker request failed", e),
+    if (raw == null) {
+      // Hosts built before capabilities have no shellInvoke handler.
+      throw const ShellException(
+        ShellErrorCode.notSupported,
+        'This Super App version does not support shellInvoke',
       );
     }
+    final response = raw.isA<JSString>()
+        ? jsonDecode((raw as JSString).toDart)
+        : raw.dartify();
+    return ShellEnvelope.decodeResponse(capability, response);
   }
 
   @override
-  Future<void> requestFileSave(String suggestedFileName, Uint8List data) async {
+  // ignore: deprecated_member_use_from_same_package
+  Future<void> verify() async {
+    if (!isInSuperApp) return;
     await isReady;
     try {
-      debugPrint("ShellService: Requesting file save ...");
-      await _callHandler(
-        EventsHandler.onFileSave.toJS,
-        jsonEncode({"fileName": suggestedFileName, "data": data}).toJS,
-      ).toDart;
+      // ignore: deprecated_member_use_from_same_package
+      final key = apiKey ?? '';
+      await _callHandler(EventsHandler.verifyApiKey.toJS, key.toJS).toDart;
     } catch (e) {
-      debugPrint("Error: Could not request file save. $e");
-      _eventController.add(ShellErrorEvent("File save request failed", e));
+      debugPrint("Error: Could not send API key. $e");
+      emitEvent(ShellErrorEvent("API key verification failed", e));
     }
   }
 
-  /// Fetches the [AppConfig] from the native shell.
   @override
   Future<AppConfig?> getConfiguration() async {
+    if (!isInSuperApp) return null;
     await isReady;
     try {
       debugPrint("ShellService: Requesting configuration...");
-      final JSAny? promiseResult = await _callHandler(
+      final result = await _callHandler(
         EventsHandler.getConfiguration.toJS,
         null,
       ).toDart;
-
-      if (promiseResult == null) {
+      if (result == null) {
         debugPrint("ShellService: getConfiguration received null result.");
         return null;
       }
-
-      final String jsonString = (promiseResult as JSString).toDart;
-      final Map<String, dynamic> jsonMap = jsonDecode(jsonString);
-      //  _eventController.add(ShellErrorEvent("Get configuration failed", e));
-      return AppConfig.fromJson(jsonMap);
+      final json = jsonDecode((result as JSString).toDart);
+      return _config.value = AppConfig.fromJson(json);
     } catch (e) {
       debugPrint("Error: Could not get configuration from shell: $e");
-      _eventController.add(ShellErrorEvent("Get configuration failed", e));
+      emitEvent(ShellErrorEvent("Get configuration failed", e));
       return null;
-    }
-  }
-
-  @override
-  Future<void> launchUri(Uri uri) async {
-    await isReady;
-    try {
-      debugPrint("ShellService: Launching URI...");
-      await _callHandler(
-        EventsHandler.onLaunchUriCall.toJS,
-        uri.toString().toJS,
-      ).toDart;
-    } catch (e) {
-      debugPrint("Error: Could not launch URI. $e");
-      _eventController.add(ShellErrorEvent("URI launch failed", e));
-    }
-  }
-
-  @override
-  Future<void> requestShare(
-    String text,
-    String? mimeType,
-    String? subject,
-    String? fileName,
-    Uint8List? file,
-  ) async {
-    await isReady;
-    try {
-      debugPrint("ShellService: Requesting share...");
-      await _callHandler(
-        EventsHandler.onShare.toJS,
-        jsonEncode({
-          "text": text,
-          "mimeType": mimeType,
-          "subject": subject,
-          "fileName": fileName,
-          "file": file,
-        }).toJS,
-      ).toDart;
-    } catch (e) {
-      debugPrint("Error: Could not request share. $e");
-      _eventController.add(ShellErrorEvent("Share request failed", e));
     }
   }
 }
