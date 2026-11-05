@@ -198,6 +198,48 @@ void main() {
     );
   });
 
+  test('drops credentials on a same-host different-port redirect', () async {
+    SuperAppOutbox.allowUrl = (_, url) => url.host == 'api.events.example.com';
+    SuperAppOutbox.clientFactory = () => MockClient((request) async {
+      requests.add(request);
+      expect(request.followRedirects, isFalse);
+      if (request.url.port == 443) {
+        expect(request.headers['authorization'], 'Bearer secret');
+        expect(request.headers['cookie'], 'sid=1');
+        return http.Response(
+          '',
+          307,
+          headers: {'location': 'https://api.events.example.com:8443/b'},
+        );
+      }
+      expect(request.url.port, 8443);
+      expect(request.headers['authorization'], isNull);
+      expect(request.headers['cookie'], isNull);
+      expect(request.body, '{"secret":1}');
+      return http.Response('ok', 201);
+    });
+
+    await SuperAppOutbox.enqueue(
+      userId: 'u1',
+      miniAppId: 'events',
+      miniApp: events,
+      request: const OutboxRequest(
+        url: 'https://api.events.example.com/a',
+        headers: {
+          'authorization': 'Bearer secret',
+          'cookie': 'sid=1',
+          'content-type': 'application/json',
+        },
+        body: '{"secret":1}',
+      ),
+    );
+    await SuperAppOutbox.flush(force: true);
+
+    expect(requests.map((r) => r.url.port), [443, 8443]);
+    final item = (await SuperAppOutbox.storage.list()).single.item;
+    expect((item.status, item.responseStatus), (OutboxStatus.sent, 201));
+  });
+
   test('follows a redirect to an allowed host', () async {
     SuperAppOutbox.clientFactory = () => MockClient((request) async {
       requests.add(request);

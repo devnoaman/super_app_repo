@@ -118,6 +118,13 @@ abstract final class SuperAppOutbox {
   static bool _destinationAllowed(MiniAppEntity? miniApp, Uri uri) =>
       uri.host.isNotEmpty && _schemeAllowed(uri) && allowUrl(miniApp, uri);
 
+  /// Scheme, host and port. [Uri.port] fills in 80/443 when omitted, so
+  /// `https://h` and `https://h:443` match, but `https://h:8443` does not.
+  static bool _sameOrigin(Uri a, Uri b) =>
+      a.scheme.toLowerCase() == b.scheme.toLowerCase() &&
+      a.host.toLowerCase() == b.host.toLowerCase() &&
+      a.port == b.port;
+
   static const _methods = {'POST', 'PUT', 'PATCH', 'DELETE', 'GET'};
 
   static Future<OutboxItem> enqueue({
@@ -387,8 +394,7 @@ abstract final class SuperAppOutbox {
               n == 'transfer-encoding';
         });
       }
-      if (next.host.toLowerCase() != url.host.toLowerCase() ||
-          next.scheme != url.scheme) {
+      if (!_sameOrigin(url, next)) {
         headers.removeWhere((name, _) {
           final n = name.toLowerCase();
           return n == 'authorization' || n == 'cookie' || n == 'cookie2';
