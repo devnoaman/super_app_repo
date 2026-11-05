@@ -1,16 +1,16 @@
-# Graph Report - super_app_repo  (2026-11-04)
+# Graph Report - super_app_repo  (2026-11-05)
 
 ## Corpus Check
 - 126 files · ~61,410 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2252 nodes · 2978 edges · 130 communities (112 shown, 18 thin omitted)
+- 2262 nodes · 2978 edges · 137 communities (117 shown, 20 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 27 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e6d4d7db`
+- Built from commit: `e57dbf7e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -36,7 +36,7 @@
 - MiniAppEntity
 - shell_service_mobile.dart
 - get_current_location.dart
-- .application
+- camera_mini_app/ios/Runner/AppDelegate.swift
 - outbox.dart
 - check_qr_view.dart
 - shell_service_interface.dart
@@ -60,7 +60,7 @@
 - super_app_mobile/MainActivity.kt
 - double
 - package:flutter_test/flutter_test.dart
-- package:super_app_common/super_app_common.dart
+- ShellCapability
 - bridge_debugger.dart
 - super_app_auth.dart
 - outbox_handlers.dart
@@ -76,7 +76,7 @@
 - offline_bundle_store.dart
 - sqlite_outbox_storage.dart
 - graphify_sync.sh
-- package:super_app_manager/super_app_manager.dart
+- outbox_storage.dart
 - legacy_bridge_adapter.dart
 - qr_scan_screen.dart
 - super_app_manager_strings.dart
@@ -92,7 +92,7 @@
 - super_app_manager_strings_ar.dart
 - super_app_manager_ui.dart
 - strings_test.dart
-- package:flutter/material.dart
+- action_button.dart
 - draft_storage.dart
 - mini_app_status.dart
 - ui_scope_test.dart
@@ -108,7 +108,7 @@
 - drafts_handlers.dart
 - super_app_drafts.dart
 - super_app_connectivity.dart
-- appConfigProvider
+- CapabilityHandler
 - auth_consent_sheet.dart
 - ShellException
 - host_screen_typedefs.dart
@@ -117,7 +117,7 @@
 - dart:io
 - external_link_dialog.dart
 - static const
-- package:iconsax/iconsax.dart
+- package:flutter/material.dart
 - app_config_provider.dart
 - shell_service.dart
 - super_app_host.dart
@@ -130,31 +130,38 @@
 - auth_test.dart
 - build
 - _FeedbackDraftCard
-- drafts_test.dart
+- package:super_app_manager/super_app_manager.dart
 - MiniApp
 - ProfileScreen
 - package:flutter_inappwebview/flutter_inappwebview.dart
 - AppConfig
 - _SignInCard
-- home_provider.dart
+- auth_handlers.dart
 - demo_auth_provider.dart
 - SuperAppManagerStrings
 - debugReset
-- _SuperAppState
+- package:super_app_common/super_app_common.dart
 - SuperAppManagerStringsAr
-- InAppWebViewController?
+- app_operations.dart
+- package:super_app_manager/src/utils/extentions.dart
+- external_link_policy_test.dart
+- ../shell_context.dart
+- CheckQrView
+- Any
+- Bool
+- UIApplication
 
 ## God Nodes (most connected - your core abstractions)
 1. `CapabilityHandler` - 19 edges
-2. `super_app_manager package` - 15 edges
-3. `ShellCapability` - 13 edges
-4. `ShellEvent` - 11 edges
+2. `MiniAppEntity` - 16 edges
+3. `super_app_manager package` - 15 edges
+4. `ShellCapability` - 13 edges
 5. `Mini App AI Context` - 11 edges
-6. `ShellService` - 10 edges
-7. `super_app_common (Shared Language)` - 10 edges
-8. `super_app_mobile package` - 10 edges
-9. `camera_mini_app package` - 8 edges
-10. `ShellService` - 8 edges
+6. `ShellEvent` - 11 edges
+7. `ShellService` - 10 edges
+8. `super_app_common (Shared Language)` - 10 edges
+9. `super_app_mobile package` - 10 edges
+10. `camera_mini_app package` - 8 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `AppOperations` --semantically_similar_to--> `AppOperations`  [INFERRED] [semantically similar]
@@ -176,7 +183,7 @@
 - **Platform Shell Service Resolution** — _github_copilot_instructions_getplatformshellservice, _github_copilot_instructions_webshellservice, _github_copilot_instructions_mobileshellservice, _github_copilot_instructions_js_bridge, _github_copilot_instructions_appoperations [EXTRACTED 1.00]
 - **Three-Tier Package Architecture** — _github_copilot_instructions_super_app_common, _github_copilot_instructions_super_app_bridge, _github_copilot_instructions_super_app_manager, _github_copilot_instructions_three_tier_package_system [EXTRACTED 1.00]
 
-## Communities (130 total, 18 thin omitted)
+## Communities (137 total, 20 thin omitted)
 
 ### Community 0 - "loading_mini_app_screen.dart"
 Cohesion: 0.04
@@ -191,16 +198,16 @@ Cohesion: 0.12
 Nodes (18): DateTime, Duration, data, _date, Draft, DraftInfo, expiresAt, fromJson (+10 more)
 
 ### Community 3 - "mini_app_host_screen.dart"
-Cohesion: 0.03
-Nodes (74): mini_app_host_controller.dart, package:flutter_popup/flutter_popup.dart, package:super_app_common/events_handler.dart, package:super_app_manager/src/auth/super_app_auth.dart, package:super_app_manager/src/debug/bridge_debugger.dart, package:super_app_manager/src/offline/super_app_offline.dart, package:super_app_manager/src/outbox/super_app_outbox.dart, package:super_app_manager/src/utils/web_user_events.dart (+66 more)
+Cohesion: 0.02
+Nodes (80): AppBarBuilder?, ErrorScreenBuilder?, HostScreenType, LoadingScreenBuilder?, mini_app_host_controller.dart, OnPageScrolledCallback?, package:flutter_popup/flutter_popup.dart, package:super_app_common/events_handler.dart (+72 more)
 
 ### Community 4 - "file_save_screen.dart"
 Cohesion: 0.05
 Nodes (41): File, _accent, accentColor, _accentDark, _accentLight, bottomColor, build, color (+33 more)
 
 ### Community 5 - "shell_context.dart"
-Cohesion: 0.12
-Nodes (15): AppConfig get, ../capabilities/shell_context.dart, ../keep_alive/super_app_keep_alive.dart, package:flutter/widgets.dart, config, miniApp, navigatorKey, ShellContext (+7 more)
+Cohesion: 0.17
+Nodes (10): AppConfig get, ../keep_alive/super_app_keep_alive.dart, ../mini_app_entity/mini_app_entity.dart, config, miniApp, navigatorKey, ShellContext, ui (+2 more)
 
 ### Community 6 - "extentions.dart"
 Cohesion: 0.05
@@ -215,8 +222,8 @@ Cohesion: 0.05
 Nodes (40): child, createState, _debounce, _DevConfigOverlay, dispose, DownloadSuperAppScreen, _draftId, _drafts (+32 more)
 
 ### Community 9 - "mini_app_bridge_repository_impl.dart"
-Cohesion: 0.12
-Nodes (15): ../capabilities/capability_registry.dart, ../debug/bridge_debugger.dart, i_mini_app_bridge_repository.dart, ../../legacy/legacy_bridge_adapter.dart, ../mini_app_entity/mini_app_entity.dart, ../models/mini_app_status.dart, IMiniAppBridgeRepository, initialize (+7 more)
+Cohesion: 0.15
+Nodes (12): ../capabilities/capability_registry.dart, ../debug/bridge_debugger.dart, i_mini_app_bridge_repository.dart, ../../legacy/legacy_bridge_adapter.dart, ../models/mini_app_status.dart, IMiniAppBridgeRepository, _addConfigHandler, _addVerificationHandler (+4 more)
 
 ### Community 10 - "StatelessWidget"
 Cohesion: 0.06
@@ -262,17 +269,17 @@ Nodes (18): canDebugUpdateConfig, _config, debugUpdateConfig, detectShellRuntime
 Cohesion: 0.12
 Nodes (15): AnimationController, Completer, dart:developer, package:easy_debouncer/easy_debouncer.dart, package:flutter_animate/flutter_animate.dart, package:geolocator/geolocator.dart, package:google_maps_flutter/google_maps_flutter.dart, package:lottie/lottie.dart (+7 more)
 
-### Community 21 - ".application"
+### Community 21 - "camera_mini_app/ios/Runner/AppDelegate.swift"
 Cohesion: 0.15
-Nodes (12): AppDelegate, Any, Bool, UIApplication, AppDelegate, Any, Bool, UIApplication (+4 more)
+Nodes (12): Any, AppDelegate, AppDelegate, Any, Bool, UIApplication, Bool, Flutter (+4 more)
 
 ### Community 22 - "outbox.dart"
-Cohesion: 0.05
-Nodes (41): int?, attempts, body, createdAt, _date, fromJson, headers, id (+33 more)
+Cohesion: 0.08
+Nodes (24): int?, attempts, body, createdAt, _date, fromJson, headers, id (+16 more)
 
 ### Community 23 - "check_qr_view.dart"
 Cohesion: 0.12
-Nodes (15): HookWidget, package:mobile_scanner/mobile_scanner.dart, package:permission_handler/permission_handler.dart, package:super_app_manager/src/components/action_button.dart, _barcode, build, controller, createState (+7 more)
+Nodes (15): HookWidget, package:flutter_hooks/flutter_hooks.dart, package:permission_handler/permission_handler.dart, package:super_app_manager/src/components/action_button.dart, _barcode, build, controller, createState (+7 more)
 
 ### Community 24 - "shell_service_interface.dart"
 Cohesion: 0.08
@@ -344,19 +351,19 @@ Nodes (37): allowUrl, _changes, enqueue, flush, item, keepFinishedFor, limits, _
 
 ### Community 43 - "double"
 Cohesion: 0.67
-Nodes (3): double, PriceFormation, SymetricalPadding
+Nodes (3): double?, PriceFormation, SymetricalPadding
 
 ### Community 44 - "package:flutter_test/flutter_test.dart"
 Cohesion: 0.15
 Nodes (12): NavigatorState, package:flutter_test/flutter_test.dart, package:super_app_bridge/super_app_bridge.dart, package:super_app_manager/src/keep_alive/super_app_keep_alive.dart, offsets, _page, reportScrollOffset, main (+4 more)
 
-### Community 45 - "package:super_app_common/super_app_common.dart"
-Cohesion: 0.12
-Nodes (20): ../capability_handler.dart, package:super_app_common/super_app_common.dart, package:url_launcher/url_launcher.dart, SaveFileRequest, ShellCapability, capability, handle, handleJson (+12 more)
+### Community 45 - "ShellCapability"
+Cohesion: 0.18
+Nodes (10): ../capability_handler.dart, package:url_launcher/url_launcher.dart, ShellCapability, capability, handle, capability, handle, capability (+2 more)
 
 ### Community 46 - "bridge_debugger.dart"
-Cohesion: 0.10
-Nodes (19): addDebugJavaScriptHandler, _androidDebuggingEnabled, _appNames, attach, BridgeDebugger, enabled, enableWebContentsDebugging, _log (+11 more)
+Cohesion: 0.09
+Nodes (21): InAppWebViewController?, addDebugJavaScriptHandler, _androidDebuggingEnabled, _appNames, attach, BridgeDebugControllerX, BridgeDebugger, enabled (+13 more)
 
 ### Community 47 - "super_app_auth.dart"
 Cohesion: 0.08
@@ -367,16 +374,16 @@ Cohesion: 0.25
 Nodes (7): class, ../../outbox/super_app_outbox.dart, capability, handle, _miniAppId, RemoveOutboxItemHandler, _userId
 
 ### Community 53 - "capability_registry_test.dart"
-Cohesion: 0.14
-Nodes (13): package:super_app_manager/src/capabilities/capability_handler.dart, package:super_app_manager/src/capabilities/capability_registry.dart, package:super_app_manager/src/capabilities/shell_context.dart, capability, decodeResponse, envelope, _FakeHandler, handle (+5 more)
+Cohesion: 0.18
+Nodes (10): package:super_app_manager/src/capabilities/capability_handler.dart, package:super_app_manager/src/capabilities/capability_registry.dart, package:super_app_manager/src/capabilities/shell_context.dart, capability, decodeResponse, envelope, handle, main (+2 more)
 
 ### Community 54 - "web_user_events.dart"
 Cohesion: 0.12
 Nodes (15): dart:collection, let, all, dx, hostMarker, lastX, onDelta, permissionsStandIn (+7 more)
 
 ### Community 55 - "capabilities.dart"
-Cohesion: 0.05
-Nodes (39): auth.dart, drafts.dart, outbox.dart, all, authorize, bytes, Capabilities, clearDrafts (+31 more)
+Cohesion: 0.04
+Nodes (45): auth.dart, drafts.dart, outbox.dart, all, authorize, bytes, Capabilities, clearDrafts (+37 more)
 
 ### Community 56 - "shared/README.md"
 Cohesion: 0.40
@@ -402,29 +409,29 @@ Nodes (30): Client?, Digest, package:archive/archive_io.dart, add, _appDir, _cli
 Cohesion: 0.13
 Nodes (14): DatabaseFactory?, outbox_storage.dart, clear, countPending, _database, _db, delete, _entry (+6 more)
 
-### Community 63 - "package:super_app_manager/super_app_manager.dart"
-Cohesion: 0.22
-Nodes (8): getAvailableMiniApps, IHomeRepository, _devBundle, _devMiniApp, getAvailableMiniApps, HomeRepositoryImpl, package:super_app_manager/super_app_manager.dart, package:super_app_mobile/features/home/domain/entities/mini_app.dart
+### Community 63 - "outbox_storage.dart"
+Cohesion: 0.12
+Nodes (17): body, clear, countPending, delete, _entries, headers, InMemoryOutboxStorage, item (+9 more)
 
 ### Community 64 - "legacy_bridge_adapter.dart"
 Cohesion: 0.14
 Nodes (13): _bytes, capability, ctx, _dataIfOk, handlerName, _jsonArg, _LegacyRoute, _okOrError (+5 more)
 
 ### Community 65 - "qr_scan_screen.dart"
-Cohesion: 0.11
-Nodes (17): Barcode?, ../components/action_button.dart, ../components/qr_tips_dialog.dart, MobileScannerController?, package:flutter_hooks/flutter_hooks.dart, CheckQrView, _barcode, build (+9 more)
+Cohesion: 0.13
+Nodes (14): Barcode?, ../components/action_button.dart, ../components/qr_tips_dialog.dart, MobileScannerController?, package:mobile_scanner/mobile_scanner.dart, _barcode, build, controller (+6 more)
 
 ### Community 66 - "super_app_manager_strings.dart"
 Cohesion: 0.02
 Nodes (109): aboutApp, aboutSection, allow, authConsentMessage, authConsentTitle, authScopeIdentity, authScopeLabel, back (+101 more)
 
 ### Community 68 - "super_app_mobile/lib/main.dart"
-Cohesion: 0.12
-Nodes (15): createState, _deepLinks, deepLinkScheme, dispose, initState, main, _messengerKey, _navigatorKey (+7 more)
+Cohesion: 0.06
+Nodes (40): appConfigProvider, DeepLinkHandler, open, HomeRepositoryImpl, _AppConfigControls, build, HomeScreen, MiniAppHost (+32 more)
 
 ### Community 69 - "capability_registry.dart"
-Cohesion: 0.18
-Nodes (10): handlers/default_handlers.dart, Map, CapabilityRegistry, dispatch, _handlers, instance, register, supports (+2 more)
+Cohesion: 0.20
+Nodes (9): handlers/default_handlers.dart, CapabilityRegistry, dispatch, _handlers, instance, register, supports, withDefaults (+1 more)
 
 ### Community 70 - "default_handlers.dart"
 Cohesion: 0.18
@@ -462,9 +469,9 @@ Nodes (66): ../components/check_qr_view.dart, ../components/file_save_screen.dar
 Cohesion: 0.20
 Nodes (9): SuperAppManagerStringsEn, cancel, externalLinkTitle, main, proceed, resolve, stringsIn, _Turkish (+1 more)
 
-### Community 79 - "package:flutter/material.dart"
-Cohesion: 0.14
-Nodes (15): Color, IconData, package:flutter/material.dart, package:super_app_manager/src/components/check_qr_view.dart, package:super_app_manager/src/utils/extentions.dart, ActionsButton, backgroundColor, build (+7 more)
+### Community 79 - "action_button.dart"
+Cohesion: 0.18
+Nodes (10): Color, IconData, ActionsButton, backgroundColor, build, ActionsButton, backgroundColor, build (+2 more)
 
 ### Community 80 - "draft_storage.dart"
 Cohesion: 0.08
@@ -487,8 +494,8 @@ Cohesion: 0.13
 Nodes (14): NavigatorObserver, didPop, didPush, didReplace, _firstVerticalScrollable, _report, _reportRoute, _shell (+6 more)
 
 ### Community 85 - "offline_bundle_test.dart"
-Cohesion: 0.11
-Nodes (17): Directory, package:archive/archive.dart, package:crypto/crypto.dart, package:super_app_manager/src/utils/external_link_policy.dart, OfflineBundleStore, ext, main, policy (+9 more)
+Cohesion: 0.14
+Nodes (13): Directory, package:archive/archive.dart, package:crypto/crypto.dart, OfflineBundleStore, archive, downloads, main, publish (+5 more)
 
 ### Community 88 - "bridge_origin_policy.dart"
 Cohesion: 0.18
@@ -507,8 +514,8 @@ Cohesion: 0.15
 Nodes (12): dart:async, package:flutter/foundation.dart, package:super_app_manager/src/mini_app_entity/mini_app_entity.dart, package:super_app_manager/src/offline/mini_app_bundle_server.dart, package:super_app_manager/src/offline/offline_bundle_store.dart, package:super_app_manager/src/offline/super_app_connectivity.dart, install, preload (+4 more)
 
 ### Community 92 - "drafts_handlers.dart"
-Cohesion: 0.11
-Nodes (25): DraftLimits get, ../../drafts/draft_storage.dart, ../../drafts/super_app_drafts.dart, DraftStorage get, List, GeoPoint, DraftRef, CapabilityHandler (+17 more)
+Cohesion: 0.18
+Nodes (10): DraftLimits get, ../../drafts/draft_storage.dart, ../../drafts/super_app_drafts.dart, DraftStorage get, capability, handle, key, limits (+2 more)
 
 ### Community 93 - "super_app_drafts.dart"
 Cohesion: 0.17
@@ -518,13 +525,13 @@ Nodes (11): draft_storage.dart, DraftLimits, limits, maxDraftBytes, maxDraftsPer
 Cohesion: 0.17
 Nodes (11): package:connectivity_plus/connectivity_plus.dart, check, debugSetOnline, _listen, _listening, _online, _override, SuperAppConnectivity (+3 more)
 
-### Community 95 - "appConfigProvider"
-Cohesion: 0.21
-Nodes (12): appConfigProvider, DeepLinkHandler, open, _AppConfigControls, build, HomeScreen, MiniAppHost, miniAppsProvider (+4 more)
+### Community 95 - "CapabilityHandler"
+Cohesion: 0.33
+Nodes (11): List, DraftRef, CapabilityHandler, ClearDraftsHandler, DeleteDraftHandler, _Drafts, GetDraftHandler, ListDraftsHandler (+3 more)
 
 ### Community 96 - "auth_consent_sheet.dart"
-Cohesion: 0.22
-Nodes (8): allowed, _AuthConsentSheet, build, false, miniApp, scopes, showAuthConsentSheet, return allowed ??
+Cohesion: 0.20
+Nodes (9): ../l10n/super_app_manager_strings.dart, allowed, _AuthConsentSheet, build, false, miniApp, scopes, showAuthConsentSheet (+1 more)
 
 ### Community 97 - "ShellException"
 Cohesion: 0.25
@@ -540,19 +547,19 @@ Nodes (11): dispose, _links, messengerKey, navigatorKey, ref, start, package:app
 
 ### Community 101 - "dart:io"
 Cohesion: 0.20
-Nodes (9): dart:io, dart:typed_data, package:path_provider/path_provider.dart, package:share_plus/share_plus.dart, capability, handle, dir, docs (+1 more)
+Nodes (8): _devBundle, _devMiniApp, getAvailableMiniApps, dart:io, dart:typed_data, dir, docs, saveToAppFiles
 
 ### Community 102 - "external_link_dialog.dart"
-Cohesion: 0.22
-Nodes (8): build, _ExternalLinkDialog, false, miniApp, result, showExternalLinkDialog, uri, return result ??
+Cohesion: 0.18
+Nodes (10): LaunchUriHandler, build, _ExternalLinkDialog, false, miniApp, result, showExternalLinkDialog, uri (+2 more)
 
 ### Community 103 - "static const"
 Cohesion: 0.29
 Nodes (6): ExternalLinkPolicy, _inPageSchemes, isExternal, localOrigin, miniAppUri, static const
 
-### Community 104 - "package:iconsax/iconsax.dart"
+### Community 104 - "package:flutter/material.dart"
 Cohesion: 0.33
-Nodes (5): ../l10n/super_app_manager_strings.dart, package:iconsax/iconsax.dart, showQrTipsDialog, strings, theme
+Nodes (5): package:flutter/material.dart, package:iconsax/iconsax.dart, showQrTipsDialog, strings, theme
 
 ### Community 105 - "app_config_provider.dart"
 Cohesion: 0.20
@@ -567,8 +574,8 @@ Cohesion: 0.29
 Nodes (6): deepLinkHosts, deepLinkScheme, id, SuperAppHost, static Set, static String?
 
 ### Community 108 - "dart:convert"
-Cohesion: 0.22
-Nodes (8): dart:convert, ImagePicker, package:image_picker/image_picker.dart, PickImageRequest, capability, handle, _picker, PickImageHandler
+Cohesion: 0.29
+Nodes (6): dart:convert, ImagePicker, package:image_picker/image_picker.dart, capability, handle, _picker
 
 ### Community 109 - "mini_app_host_controller.dart"
 Cohesion: 0.11
@@ -579,20 +586,20 @@ Cohesion: 0.36
 Nodes (8): Event, Fake, ShellOperations, ShellService, MobileShellService, WebShellService, _FakeShell, _FakeShell
 
 ### Community 112 - "auth.dart"
-Cohesion: 0.11
-Nodes (20): ../../auth/super_app_auth.dart, AccessToken, AuthCode, authorizationHeader, AuthRequest, code, expiresAt, fromJson (+12 more)
+Cohesion: 0.14
+Nodes (16): Map, AccessToken, AuthCode, authorizationHeader, AuthRequest, code, expiresAt, fromJson (+8 more)
 
 ### Community 113 - "auth_consent_store.dart"
 Cohesion: 0.13
 Nodes (15): Future, package:path/path.dart, package:sqflite/sqflite.dart, AuthConsentStore, _database, _db, _factory, grant (+7 more)
 
 ### Community 114 - "auth_test.dart"
-Cohesion: 0.13
-Nodes (14): accessToken, allow, _app, authorize, codes, grant, _granted, grants (+6 more)
+Cohesion: 0.11
+Nodes (17): accessToken, allow, _app, authorize, codes, grant, _granted, grants (+9 more)
 
-### Community 117 - "drafts_test.dart"
-Cohesion: 0.20
-Nodes (9): package:sqflite_common_ffi/sqflite_ffi.dart, _app, decodeResponse, _draft, main, response, _storageContract, user (+1 more)
+### Community 117 - "package:super_app_manager/super_app_manager.dart"
+Cohesion: 0.14
+Nodes (12): getAvailableMiniApps, IHomeRepository, package:sqflite_common_ffi/sqflite_ffi.dart, package:super_app_manager/super_app_manager.dart, _app, decodeResponse, _draft, main (+4 more)
 
 ### Community 120 - "package:flutter_inappwebview/flutter_inappwebview.dart"
 Cohesion: 0.33
@@ -602,9 +609,9 @@ Nodes (5): package:flutter_inappwebview/flutter_inappwebview.dart, package:super
 Cohesion: 0.33
 Nodes (6): AppConfigFlutterX, AppConfigNotifier, Notifier, package:freezed_annotation/freezed_annotation.dart, AppConfig, fromJson
 
-### Community 123 - "home_provider.dart"
-Cohesion: 0.38
-Nodes (6): build, homeRepositoryProvider, MiniAppsNotifier, AsyncNotifier, package:flutter_riverpod/flutter_riverpod.dart, package:super_app_mobile/features/home/domain/repositories/i_home_repository.dart
+### Community 123 - "auth_handlers.dart"
+Cohesion: 0.20
+Nodes (8): ../../auth/super_app_auth.dart, capability, _consentPrompts, grantFor, handle, capability, handle, ../ui/super_app_manager_ui.dart
 
 ### Community 124 - "demo_auth_provider.dart"
 Cohesion: 0.33
@@ -614,9 +621,29 @@ Nodes (5): accessToken, authorize, _opaque, _random, dart:math
 Cohesion: 1.00
 Nodes (3): LocalizationsDelegate, SuperAppManagerLocalizations, SuperAppManagerStrings
 
-### Community 127 - "_SuperAppState"
-Cohesion: 0.50
-Nodes (4): SuperApp, _SuperAppState, ConsumerState, ConsumerStatefulWidget
+### Community 127 - "package:super_app_common/super_app_common.dart"
+Cohesion: 0.22
+Nodes (7): package:path_provider/path_provider.dart, package:share_plus/share_plus.dart, package:super_app_common/super_app_common.dart, capability, handle, initialize, pushConfig
+
+### Community 129 - "app_operations.dart"
+Cohesion: 0.29
+Nodes (6): ../capabilities/shell_context.dart, package:flutter/widgets.dart, AppOperations, getConfiguration, navigatorKey, static GlobalKey
+
+### Community 130 - "package:super_app_manager/src/utils/extentions.dart"
+Cohesion: 0.40
+Nodes (4): package:super_app_manager/src/components/check_qr_view.dart, package:super_app_manager/src/utils/extentions.dart, build, createState
+
+### Community 131 - "external_link_policy_test.dart"
+Cohesion: 0.40
+Nodes (4): package:super_app_manager/src/utils/external_link_policy.dart, ext, main, policy
+
+### Community 132 - "../shell_context.dart"
+Cohesion: 0.40
+Nodes (4): capability, handle, handleJson, ../shell_context.dart
+
+### Community 133 - "CheckQrView"
+Cohesion: 0.67
+Nodes (3): CheckQrView, CheckQrView, StatefulHookWidget
 
 ## Ambiguous Edges - Review These
 - `super_app_bridge package` → `super_app_manager package`  [AMBIGUOUS]
@@ -625,9 +652,9 @@ Nodes (4): SuperApp, _SuperAppState, ConsumerState, ConsumerStatefulWidget
   apps/super_app_mobile/pubspec.yaml · relation: references
 
 ## Knowledge Gaps
-- **1468 isolated node(s):** `navigatorKey`, `service`, `shellService`, `_scroll`, `_events` (+1463 more)
+- **1475 isolated node(s):** `navigatorKey`, `service`, `shellService`, `_scroll`, `_events` (+1470 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **18 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **20 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
@@ -636,12 +663,12 @@ _Questions this graph is uniquely positioned to answer:_
   _Edge tagged AMBIGUOUS (relation: conceptually_related_to) - confidence is low._
 - **What is the exact relationship between `super_app_common package` and `super_app_mobile package`?**
   _Edge tagged AMBIGUOUS (relation: references) - confidence is low._
-- **Why does `ShellService` connect `ShellService` to `camera_mini_app/lib/main.dart`, `shell_service_interface.dart`, `shell_operations.dart`, `shell_scroll_reporter.dart`?**
-  _High betweenness centrality (0.018) - this node is a cross-community bridge._
-- **Why does `_FakeShell` connect `ShellService` to `package:flutter_test/flutter_test.dart`?**
-  _High betweenness centrality (0.007) - this node is a cross-community bridge._
+- **Why does `MiniAppEntity` connect `MiniAppEntity` to `auth_consent_sheet.dart`, `failed_load_mini_app.dart`, `loading_mini_app_screen.dart`, `mini_app_host_screen.dart`, `shell_context.dart`, `external_link_dialog.dart`, `un_authorized_mini_app_screen.dart`, `home_screen.dart`, `mini_app_host_controller.dart`, `super_app_manager_ui.dart`, `super_app_auth.dart`, `super_app_keep_alive.dart`?**
+  _High betweenness centrality (0.043) - this node is a cross-community bridge._
+- **Why does `ListDraftsHandler` connect `CapabilityHandler` to `drafts_handlers.dart`?**
+  _High betweenness centrality (0.009) - this node is a cross-community bridge._
 - **What connects `navigatorKey`, `service`, `shellService` to the rest of the system?**
-  _1468 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _1475 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `loading_mini_app_screen.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.044444444444444446 - nodes in this community are weakly interconnected._
 - **Should `failed_load_mini_app.dart` be split into smaller, more focused modules?**

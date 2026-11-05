@@ -272,7 +272,10 @@ abstract final class SuperAppOutbox {
   static Future<OutboxItem> _send(http.Client client, OutboxEntry entry) async {
     final attempts = entry.item.attempts + 1;
     try {
+      // [allowUrl] approved only the queued URL, so a redirect elsewhere is
+      // refused rather than followed.
       final request = http.Request(entry.item.method, Uri.parse(entry.item.url))
+        ..followRedirects = false
         ..headers.addAll(entry.headers);
       final body = entry.body;
       if (body != null) request.body = body;
@@ -291,6 +294,18 @@ abstract final class SuperAppOutbox {
           attempts: attempts,
           responseStatus: status,
           responseBody: responseBody,
+        );
+      }
+      if (status >= 300 && status < 400) {
+        final location = response.headers['location'];
+        return entry.item.update(
+          status: OutboxStatus.failed,
+          updatedAt: clock(),
+          attempts: attempts,
+          lastError:
+              'HTTP $status redirect refused'
+              '${location == null ? '' : ' (to $location)'}',
+          responseStatus: status,
         );
       }
       final retryable = status == 408 || status == 429 || status >= 500;

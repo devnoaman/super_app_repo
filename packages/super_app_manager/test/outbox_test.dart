@@ -31,8 +31,7 @@ Future<Res> _call<Req, Res>(
     jsonDecode(jsonEncode(ShellEnvelope.request(capability, request))),
     ShellContext(
       miniApp: app,
-      currentConfig: () =>
-          AppConfig(userId: user, apiEndpoint: ''),
+      currentConfig: () => AppConfig(userId: user, apiEndpoint: ''),
     ),
     grantedPermissions: app.requiredPermissions.toSet(),
   );
@@ -165,6 +164,79 @@ void main() {
       (await list()).single.nextAttemptAt,
       now.add(const Duration(seconds: 120)),
     );
+  });
+
+  test('refuses redirects instead of following them', () async {
+    final hosts = <String>[];
+    SuperAppOutbox.clientFactory = () => MockClient((request) async {
+      requests.add(request);
+      hosts.add(request.url.host);
+      expect(request.followRedirects, isFalse);
+      if (request.url.host == 'evil.example.org') {
+        return http.Response('stolen', 200);
+      }
+      return http.Response(
+        '',
+        307,
+        headers: {'location': 'https://evil.example.org/collect'},
+      );
+    });
+
+    await enqueue('/a');
+    await SuperAppOutbox.flush(force: true);
+
+    expect(hosts, ['api.events.example.com']);
+    final item = (await list()).single;
+    expect(
+      (item.status, item.attempts, item.responseStatus, item.lastError),
+      (
+        OutboxStatus.failed,
+        1,
+        307,
+        'HTTP 307 redirect refused (to https://evil.example.org/collect)',
+      ),
+    );
+  });
+
+  test('a real client never reaches a redirect target', () async {
+    final disallowed = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    var disallowedHits = 0;
+    disallowed.listen((request) {
+      disallowedHits++;
+      request.response.close();
+    });
+    final allowed = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    allowed.listen((request) async {
+      await request.drain<void>();
+      request.response
+        ..statusCode = HttpStatus.temporaryRedirect
+        ..headers.set(
+          'location',
+          'http://127.0.0.1:${disallowed.port}/collect',
+        );
+      await request.response.close();
+    });
+    addTearDown(() async {
+      await allowed.close(force: true);
+      await disallowed.close(force: true);
+    });
+
+    SuperAppOutbox.clientFactory = http.Client.new;
+    SuperAppOutbox.allowUrl = (_, url) => url.port == allowed.port;
+    await SuperAppOutbox.enqueue(
+      userId: 'u1',
+      miniAppId: 'events',
+      request: OutboxRequest(
+        url: 'http://127.0.0.1:${allowed.port}/a',
+        method: 'POST',
+        body: '{"secret":1}',
+      ),
+    );
+    await SuperAppOutbox.flush(force: true);
+
+    expect(disallowedHits, 0);
+    final item = (await SuperAppOutbox.storage.list()).single.item;
+    expect((item.status, item.responseStatus), (OutboxStatus.failed, 307));
   });
 
   test('client errors fail without retrying', () async {

@@ -1,9 +1,7 @@
-import 'dart:io';
-
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:super_app_common/super_app_common.dart';
 
+import '../../utils/app_files.dart';
 import '../capability_handler.dart';
 import '../shell_context.dart';
 
@@ -18,8 +16,7 @@ class ShareHandler extends CapabilityHandler<ShareRequest, void> {
     final bytes = request.bytes;
     final fileName = request.fileName;
     if (bytes != null && fileName != null) {
-      final tempDir = await getTemporaryDirectory();
-      final file = await File('${tempDir.path}/$fileName').writeAsBytes(bytes);
+      final file = await saveToTempFiles(fileName, bytes);
       await Share.shareXFiles(
         [XFile(file.path, mimeType: request.mimeType)],
         text: request.text,

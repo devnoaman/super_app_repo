@@ -300,9 +300,9 @@
     "semantic_hash": ""
   },
   "ReadMe.md": {
-    "mtime": 1793814689.8927922,
-    "seen": 1793814900.626245,
-    "ast_hash": "8c2908ea61d2f600df94bdce58993e64",
+    "mtime": 1793861117.0545352,
+    "seen": 1793864831.077877,
+    "ast_hash": "a97de683137e46d213373db3a50f3f76",
     "semantic_hash": ""
   },
   "apps/camera_mini_app/README.md": {
@@ -492,9 +492,9 @@
     "semantic_hash": ""
   },
   "packages/super_app_manager/lib/src/capabilities/handlers/share_handler.dart": {
-    "mtime": 1793706802.0938547,
-    "seen": 1793733667.1223621,
-    "ast_hash": "2dd58ab726f4c94023aeb10b328c8859",
+    "mtime": 1793864680.9628608,
+    "seen": 1793864831.0778291,
+    "ast_hash": "1102877e71c2e08dca57159dcb14e576",
     "semantic_hash": ""
   },
   "packages/super_app_manager/lib/src/capabilities/shell_context.dart": {
@@ -552,15 +552,15 @@
     "semantic_hash": ""
   },
   "packages/super_app_manager/lib/src/ui/super_app_manager_ui.dart": {
-    "mtime": 1793792843.98018,
-    "seen": 1793793379.445973,
-    "ast_hash": "1c0599965887e59418cb10a1d97fa4de",
+    "mtime": 1793864726.3931773,
+    "seen": 1793864831.0778592,
+    "ast_hash": "e6c8a8a615fc511d40ee90aa8b9fdbe3",
     "semantic_hash": ""
   },
   "packages/super_app_manager/lib/src/utils/app_files.dart": {
-    "mtime": 1793739433.325166,
-    "seen": 1793739762.654964,
-    "ast_hash": "79478bcc822b8928ef360cf28a48e87f",
+    "mtime": 1793864672.1331995,
+    "seen": 1793864831.07786,
+    "ast_hash": "20aab80c2514cc75bc840c1fd9e0b308",
     "semantic_hash": ""
   },
   "packages/super_app_manager/test/strings_test.dart": {
@@ -684,9 +684,9 @@
     "semantic_hash": ""
   },
   "packages/super_app_manager/lib/src/outbox/super_app_outbox.dart": {
-    "mtime": 1793779260.9843926,
-    "seen": 1793780567.0082529,
-    "ast_hash": "539e9a7e75e41a9f796e18f39b21ff01",
+    "mtime": 1793864690.5262675,
+    "seen": 1793864831.077852,
+    "ast_hash": "ad8ed306ffaca30c7b6f612d4a9882ce",
     "semantic_hash": ""
   },
   "packages/super_app_manager/test/offline_bundle_test.dart": {
@@ -696,9 +696,9 @@
     "semantic_hash": ""
   },
   "packages/super_app_manager/test/outbox_test.dart": {
-    "mtime": 1793792914.9189017,
-    "seen": 1793793379.445982,
-    "ast_hash": "8d87c81eea963fe776ff560b4c77fef7",
+    "mtime": 1793864726.402374,
+    "seen": 1793864831.077871,
+    "ast_hash": "f40ce7585158072a900042e471f7ad28",
     "semantic_hash": ""
   },
   "tool/pack_mini_app.sh": {
@@ -786,9 +786,9 @@
     "semantic_hash": ""
   },
   "docs/MINI_APP_AI_CONTEXT.md": {
-    "mtime": 1793814691.5923803,
-    "seen": 1793814900.62625,
-    "ast_hash": "eb3f3734c1aef779299f0926e5629e7d",
+    "mtime": 1793861121.9763274,
+    "seen": 1793864831.077881,
+    "ast_hash": "050d2e68689de3fcd343e3be4ab5cff4",
     "semantic_hash": ""
   },
   "packages/super_app_manager/lib/src/keep_alive/super_app_keep_alive.dart": {
@@ -807,6 +807,12 @@
     "mtime": 1793810602.3915334,
     "seen": 1793810698.903265,
     "ast_hash": "3f1d52763851c54a2ee00b9740834b69",
+    "semantic_hash": ""
+  },
+  "packages/super_app_manager/test/app_files_test.dart": {
+    "mtime": 1793864702.6517086,
+    "seen": 1793864831.077865,
+    "ast_hash": "aa11df5fb5d1788741cfa653a8705be0",
     "semantic_hash": ""
   }
 }

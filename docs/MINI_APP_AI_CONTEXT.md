@@ -396,6 +396,8 @@ Optional host customization:
 
 To add a new capability (affects every mini app): define it in `Capabilities` (common), add a `CapabilityHandler` in the manager's `defaultCapabilityHandlers()`, optionally add a shortcut in `ShellOperations` (bridge), and add a codec round-trip test in `capability_registry_test.dart`.
 
+For a capability specific to one super app or mini app (no package changes): share an identical `ShellCapability` between host and mini app (prefixed name like `acme.loyaltyPoints`, own permission), implement a `CapabilityHandler` in the host app and call `CapabilityRegistry.instance.register(...)` before `runApp`, and add the permission to the allowed mini apps' `requiredPermissions`. The mini app calls `getShellService().invoke(...)` and handles `unknownCapability` (super apps without it). Standalone native runs use the mini app's own registry, so register a (fake) handler there too. Full walkthrough: README, "App-specific capabilities".
+
 ---
 
 ## 9. Rules and pitfalls

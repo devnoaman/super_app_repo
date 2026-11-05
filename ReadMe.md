@@ -211,7 +211,7 @@ static final pickContact = ShellCapability<void, String>(
 
 Use small request/result classes with `toJson`/`fromJson` for anything structured (see `ShareRequest`). Send bytes as base64.
 
-**2. Implement it** as a handler in `packages/super_app_manager/lib/src/capabilities/handlers/` and add it to `defaultCapabilityHandlers()`. Host-specific features can instead be registered from the host app with `CapabilityRegistry.instance.register(...)`.
+**2. Implement it** as a handler in `packages/super_app_manager/lib/src/capabilities/handlers/` and add it to `defaultCapabilityHandlers()`. For a capability that belongs to one super app or one mini app, see [App-specific capabilities](#app-specific-capabilities-no-package-changes) below.
 
 ```dart
 class PickContactHandler extends CapabilityHandler<void, String> {
@@ -237,6 +237,74 @@ Future<String> pickContact() => invoke(Capabilities.pickContact, null);
 That's it: the web bridge (`shellInvoke`), the standalone mobile shell, permission checks, error handling and `[miniapp:...]` debug logging all work without further changes. Add a codec round-trip case to `packages/super_app_manager/test/capability_registry_test.dart`.
 
 > Old mini apps that still use the per-operation handlers (`openCamera`, `onShare`, ...) are served by `LegacyBridgeAdapter`, which runs on top of the same registry. New capabilities are only available through `shellInvoke`.
+
+### App-specific capabilities (no package changes)
+
+When a capability only makes sense for one super app, or for one mini app (loyalty points, a company-internal API, a device only one product has), keep it out of the packages. The host app registers it at startup, and the catalog decides which mini apps may call it.
+
+**1. Share the contract.** The host and the mini app need the same `ShellCapability`: same `name`, `permission` and codecs. Put it in a small package both depend on, or keep an identical copy in each (it's only a name and JSON codecs). Prefix the name with your app or company: registering replaces any handler with the same name, including a built-in added later.
+
+```dart
+// loyalty_contract.dart (host and mini app)
+final loyaltyPoints = ShellCapability<String, int>(
+  name: 'acme.loyaltyPoints',
+  permission: 'acme.loyalty',
+  encodeRequest: (userId) => userId,
+  decodeRequest: (json) => json as String,
+  encodeResult: (points) => points,
+  decodeResult: (json) => json as int,
+);
+```
+
+**2. Implement and register it in the host app** (e.g. `apps/super_app_mobile`), before `runApp`:
+
+```dart
+class LoyaltyPointsHandler extends CapabilityHandler<String, int> {
+  const LoyaltyPointsHandler();
+
+  @override
+  ShellCapability<String, int> get capability => loyaltyPoints;
+
+  @override
+  Future<int?> handle(ShellContext ctx, String userId) async {
+    // ctx.miniApp is the calling mini app (verified by the host, not taken
+    // from the request); ctx.config is its current AppConfig.
+    // Throw ShellException(ShellErrorCode.failed, '...') for expected failures.
+    return 120;
+  }
+}
+
+void main() {
+  CapabilityRegistry.instance.register(const LoyaltyPointsHandler());
+  runApp(const MyApp());
+}
+```
+
+**3. Grant it in the catalog.** Add the permission to the `requiredPermissions` of the mini apps that may use it. Every other mini app gets `permissionDenied`:
+
+```dart
+MiniAppEntity(id: 'loyalty', /* ... */ requiredPermissions: ['acme.loyalty']);
+```
+
+**4. Call it from the mini app**, and handle super apps that don't offer it:
+
+```dart
+try {
+  final points = await getShellService().invoke(loyaltyPoints, userId);
+} on ShellException catch (e) {
+  if (e.code == ShellErrorCode.unknownCapability) {
+    // This super app (or an older version) doesn't have it: hide the feature.
+  } else if (e.code == ShellErrorCode.permissionDenied) {
+    // The catalog entry doesn't declare 'acme.loyalty'.
+  }
+}
+```
+
+Notes:
+- **Standalone runs:** a mini app running as a native app (`MobileShellService`) uses its own `CapabilityRegistry.instance`, not the host's. Register a handler in the mini app's `main` too (a fake is fine for development), or the call returns `unknownCapability`. Inside the Super App, including the web-server dev flow, the host's handler runs.
+- **Web in a browser:** outside a host there is no shell, so the call fails like any other capability.
+- **Tests:** dispatch through a registry built with only your handler, e.g. `CapabilityRegistry([const LoyaltyPointsHandler()]).dispatch({'op': 'acme.loyaltyPoints', 'payload': 'u1'}, const ShellContext())` (see `capability_registry_test.dart`).
+- **Moving it into the packages later** (other super apps want it too): move the definition into `Capabilities` and the handler into `defaultCapabilityHandlers()`, keeping the same `name` and `permission` so existing mini apps keep working.
 
 ## 📝 Drafts
 

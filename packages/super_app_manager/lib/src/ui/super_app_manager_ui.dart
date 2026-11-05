@@ -150,6 +150,7 @@ typedef SaveFilePrompt =
     Future<bool> Function(BuildContext context, SaveFileDetails details);
 typedef ScanQrPrompt = Future<String?> Function(BuildContext context);
 typedef PickLocationPrompt = Future<GeoPoint?> Function(BuildContext context);
+
 /// Resolve `true` to allow; the choice is remembered per user and mini app.
 typedef AuthConsentPrompt =
     Future<bool> Function(BuildContext context, AuthConsentDetails details);
@@ -312,10 +313,10 @@ class SuperAppManagerUi {
     SaveFileDetails details,
   ) async {
     if (saveFile != null) return saveFile!(context, details);
-    final tempDir = await getTemporaryDirectory();
-    final file = await File(
-      '${tempDir.path}/${details.suggestedFileName}',
-    ).writeAsBytes(details.bytes);
+    final file = await saveToTempFiles(
+      details.suggestedFileName,
+      details.bytes,
+    );
     if (!context.mounted) return false;
     final saved = await showModalBottomSheet<bool>(
       context: context,
