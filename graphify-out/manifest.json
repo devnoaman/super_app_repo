@@ -492,9 +492,9 @@
     "semantic_hash": ""
   },
   "packages/super_app_manager/lib/src/capabilities/handlers/share_handler.dart": {
-    "mtime": 1793864680.9628608,
-    "seen": 1793864831.0778291,
-    "ast_hash": "1102877e71c2e08dca57159dcb14e576",
+    "mtime": 1793864970.224013,
+    "seen": 1793864982.890317,
+    "ast_hash": "297895c5b7a3de9ec8e3b637920ad062",
     "semantic_hash": ""
   },
   "packages/super_app_manager/lib/src/capabilities/shell_context.dart": {

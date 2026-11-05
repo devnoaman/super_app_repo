@@ -1,16 +1,16 @@
 # Graph Report - super_app_repo  (2026-11-05)
 
 ## Corpus Check
-- 127 files · ~62,564 words
+- 127 files · ~62,574 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2267 nodes · 3001 edges · 132 communities (110 shown, 22 thin omitted)
+- 2267 nodes · 3001 edges · 133 communities (111 shown, 22 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 27 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `16e90ba8`
+- Built from commit: `3d6b5971`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -105,10 +105,10 @@
 - outbox_test.dart
 - _CheckQrViewState
 - dart:async
-- dart:convert
+- drafts_handlers.dart
 - super_app_drafts.dart
 - super_app_connectivity.dart
-- String?
+- outbox_handlers.dart
 - auth_consent_sheet.dart
 - ShellException
 - host_screen_typedefs.dart
@@ -130,21 +130,22 @@
 - auth_test.dart
 - build
 - _FeedbackDraftCard
-- PickLocationHandler
+- dart:convert
 - MiniApp
 - ProfileScreen
 - package:flutter_inappwebview/flutter_inappwebview.dart
 - AppConfig
 - _SignInCard
-- PickImageHandler
+- PickLocationHandler
 - demo_auth_provider.dart
 - SuperAppManagerStrings
 - debugReset
 - app_files.dart
 - SuperAppManagerStringsAr
-- SaveFileHandler
+- PickImageHandler
 - package:flutter/material.dart
 - ShareHandler
+- SaveFileHandler
 
 ## God Nodes (most connected - your core abstractions)
 1. `CapabilityHandler` - 19 edges
@@ -178,7 +179,7 @@
 - **Platform Shell Service Resolution** — _github_copilot_instructions_getplatformshellservice, _github_copilot_instructions_webshellservice, _github_copilot_instructions_mobileshellservice, _github_copilot_instructions_js_bridge, _github_copilot_instructions_appoperations [EXTRACTED 1.00]
 - **Three-Tier Package Architecture** — _github_copilot_instructions_super_app_common, _github_copilot_instructions_super_app_bridge, _github_copilot_instructions_super_app_manager, _github_copilot_instructions_three_tier_package_system [EXTRACTED 1.00]
 
-## Communities (132 total, 22 thin omitted)
+## Communities (133 total, 22 thin omitted)
 
 ### Community 0 - "loading_mini_app_screen.dart"
 Cohesion: 0.05
@@ -189,8 +190,8 @@ Cohesion: 0.04
 Nodes (47): _accent, accentColor, _accentDark, _accentLight, bottomColor, build, color, createState (+39 more)
 
 ### Community 2 - "drafts.dart"
-Cohesion: 0.12
-Nodes (17): DateTime, Duration, data, _date, DraftInfo, expiresAt, fromJson, id (+9 more)
+Cohesion: 0.13
+Nodes (14): DateTime, Duration, data, _date, expiresAt, fromJson, id, schemaVersion (+6 more)
 
 ### Community 3 - "mini_app_host_screen.dart"
 Cohesion: 0.03
@@ -237,8 +238,8 @@ Cohesion: 0.12
 Nodes (15): clear, count, _database, _db, delete, _factory, _info, list (+7 more)
 
 ### Community 14 - "super_app_manager package"
-Cohesion: 0.18
-Nodes (11): No Direct Plugin Dependencies in Mini Apps, freezed, geolocator, google_maps_flutter, image_picker, lottie, mobile_scanner, permission_handler (+3 more)
+Cohesion: 0.12
+Nodes (19): No Direct Plugin Dependencies in Mini Apps, camera_mini_app package, url_launcher, camera_mini_app, super_app_bridge package, web (package:web), freezed, json_serializable (+11 more)
 
 ### Community 15 - "shell_event.dart"
 Cohesion: 0.05
@@ -293,16 +294,16 @@ Cohesion: 0.11
 Nodes (17): 10. File map, 1. Mental model, 2. Ways to run a mini app, 2A. Live URL hosting, 2B. Offline bundle, 2C. Dev URL (integration), 2D. Standalone native, 3. The catalog entry (`MiniAppEntity`) (+9 more)
 
 ### Community 28 - "super_app_common (Shared Language)"
-Cohesion: 0.20
-Nodes (14): camera_mini_app (Example Mini App), freezed, json_serializable, MiniAppEntity, MiniAppHostScreen, Riverpod, super_app_bridge (Communication Abstraction), super_app_common (Shared Language) (+6 more)
+Cohesion: 0.24
+Nodes (12): camera_mini_app (Example Mini App), freezed, json_serializable, MiniAppEntity, MiniAppHostScreen, Riverpod, super_app_bridge (Communication Abstraction), super_app_common (Shared Language) (+4 more)
 
 ### Community 29 - "super_app_keep_alive.dart"
 Cohesion: 0.07
 Nodes (29): InAppWebViewKeepAlive?, ../offline/mini_app_bundle_server.dart, attach, bundleServer, clear, clearAll, didHaveMemoryPressure, _dispose (+21 more)
 
 ### Community 30 - "super_app_mobile package"
-Cohesion: 0.14
-Nodes (17): api_client (git), camera_mini_app package, url_launcher, camera_mini_app, api_client (git), image_picker, sub_app_core (git), super_app_mobile package (+9 more)
+Cohesion: 0.18
+Nodes (11): api_client (git), api_client (git), image_picker, sub_app_core (git), super_app_mobile package, wakelock_plus, super_gudea, freezed (+3 more)
 
 ### Community 31 - "camera_mini_app/web/manifest.json"
 Cohesion: 0.18
@@ -508,9 +509,9 @@ Nodes (5): CheckQrView, _CheckQrViewState, _MemoryPressureObserver, _CheckQrView
 Cohesion: 0.15
 Nodes (12): dart:async, package:flutter/foundation.dart, package:super_app_manager/src/mini_app_entity/mini_app_entity.dart, package:super_app_manager/src/offline/mini_app_bundle_server.dart, package:super_app_manager/src/offline/offline_bundle_store.dart, package:super_app_manager/src/offline/super_app_connectivity.dart, install, preload (+4 more)
 
-### Community 92 - "dart:convert"
-Cohesion: 0.11
-Nodes (16): dart:convert, DraftLimits get, ../../drafts/draft_storage.dart, ../../drafts/super_app_drafts.dart, DraftStorage get, ImagePicker, package:image_picker/image_picker.dart, capability (+8 more)
+### Community 92 - "drafts_handlers.dart"
+Cohesion: 0.12
+Nodes (25): DraftLimits get, ../../drafts/draft_storage.dart, ../../drafts/super_app_drafts.dart, DraftStorage get, List, Draft, DraftInfo, DraftRef (+17 more)
 
 ### Community 93 - "super_app_drafts.dart"
 Cohesion: 0.17
@@ -520,9 +521,9 @@ Nodes (11): draft_storage.dart, DraftLimits, limits, maxDraftBytes, maxDraftsPer
 Cohesion: 0.17
 Nodes (11): package:connectivity_plus/connectivity_plus.dart, check, debugSetOnline, _listen, _listening, _online, _override, SuperAppConnectivity (+3 more)
 
-### Community 95 - "String?"
-Cohesion: 0.14
-Nodes (20): class, List, ../../outbox/super_app_outbox.dart, Draft, DraftRef, CapabilityHandler, ClearDraftsHandler, DeleteDraftHandler (+12 more)
+### Community 95 - "outbox_handlers.dart"
+Cohesion: 0.25
+Nodes (7): class, ../../outbox/super_app_outbox.dart, capability, handle, _miniAppId, RemoveOutboxItemHandler, _userId
 
 ### Community 96 - "auth_consent_sheet.dart"
 Cohesion: 0.22
@@ -578,7 +579,7 @@ Nodes (5): Event, ShellOperations, ShellService, MobileShellService, WebShellSer
 
 ### Community 112 - "auth.dart"
 Cohesion: 0.11
-Nodes (20): ../../auth/super_app_auth.dart, AccessToken, AuthCode, authorizationHeader, AuthRequest, code, expiresAt, fromJson (+12 more)
+Nodes (21): ../../auth/super_app_auth.dart, AccessToken, AuthCode, authorizationHeader, AuthRequest, code, expiresAt, fromJson (+13 more)
 
 ### Community 113 - "auth_consent_store.dart"
 Cohesion: 0.14
@@ -587,6 +588,10 @@ Nodes (14): Future, package:sqflite/sqflite.dart, AuthConsentStore, _database, _
 ### Community 114 - "auth_test.dart"
 Cohesion: 0.13
 Nodes (14): accessToken, allow, _app, authorize, codes, grant, _granted, grants (+6 more)
+
+### Community 117 - "dart:convert"
+Cohesion: 0.29
+Nodes (6): dart:convert, ImagePicker, package:image_picker/image_picker.dart, capability, handle, _picker
 
 ### Community 120 - "package:flutter_inappwebview/flutter_inappwebview.dart"
 Cohesion: 0.33
@@ -632,11 +637,11 @@ _Questions this graph is uniquely positioned to answer:_
   _Edge tagged AMBIGUOUS (relation: references) - confidence is low._
 - **Why does `ShellService` connect `ShellService` to `camera_mini_app/lib/main.dart`, `shell_operations.dart`, `package:flutter_test/flutter_test.dart`, `shell_scroll_reporter.dart`, `shell_service_interface.dart`?**
   _High betweenness centrality (0.017) - this node is a cross-community bridge._
-- **Why does `ListDraftsHandler` connect `String?` to `dart:convert`?**
-  _High betweenness centrality (0.007) - this node is a cross-community bridge._
 - **Why does `_FakeShell` connect `package:flutter_test/flutter_test.dart` to `ShellService`?**
   _High betweenness centrality (0.007) - this node is a cross-community bridge._
 - **What connects `navigatorKey`, `service`, `shellService` to the rest of the system?**
   _1481 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `loading_mini_app_screen.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.045454545454545456 - nodes in this community are weakly interconnected._
+- **Should `failed_load_mini_app.dart` be split into smaller, more focused modules?**
+  _Cohesion score 0.041666666666666664 - nodes in this community are weakly interconnected._

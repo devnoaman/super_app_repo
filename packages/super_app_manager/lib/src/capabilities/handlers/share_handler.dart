@@ -17,13 +17,17 @@ class ShareHandler extends CapabilityHandler<ShareRequest, void> {
     final fileName = request.fileName;
     if (bytes != null && fileName != null) {
       final file = await saveToTempFiles(fileName, bytes);
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: request.mimeType)],
-        text: request.text,
-        subject: request.subject,
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: request.mimeType)],
+          text: request.text.isEmpty ? null : request.text,
+          subject: request.subject,
+        ),
       );
     } else {
-      await Share.share(request.text, subject: request.subject);
+      await SharePlus.instance.share(
+        ShareParams(text: request.text, subject: request.subject),
+      );
     }
   }
 }
