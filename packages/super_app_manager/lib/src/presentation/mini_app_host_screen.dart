@@ -81,6 +81,11 @@ class MiniAppHostScreen extends StatefulWidget {
   /// the stack with Super App Home — iOS ignores [SystemNavigator.pop].
   final VoidCallback? onExit;
 
+  final bool top;
+  final bool start;
+  final bool end;
+  final bool bottom;
+
   static final Map<String, _MiniAppHostScreenState> _open = {};
 
   /// Whether a host screen for [miniAppId] is currently mounted.
@@ -115,6 +120,10 @@ class MiniAppHostScreen extends StatefulWidget {
     this.onPageScrolled,
     this.initialRoute,
     this.onExit,
+    this.top = true,
+    this.start = true,
+    this.end = true,
+    this.bottom = true,
     required this.config,
   });
 
@@ -642,7 +651,8 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
               children: [
                 // state.status == MiniAppStatus.verified
                 // ?
-                Opacity(
+                _webViewSafeArea(
+                  Opacity(
                   // opacity: state.status == Verified() ? 1.0 : 0.0,
                   opacity: 1,
                   child: !_launchResolved
@@ -823,6 +833,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
                           },
                         ),
                 ),
+                ),
                 if (overlayStatus is! Verified)
                   Positioned.fill(
                     child: _buildStatusOverlay(
@@ -847,6 +858,17 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _webViewSafeArea(Widget child) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return SafeArea(
+      top: widget.top,
+      bottom: widget.bottom,
+      left: rtl ? widget.end : widget.start,
+      right: rtl ? widget.start : widget.end,
+      child: child,
     );
   }
 
