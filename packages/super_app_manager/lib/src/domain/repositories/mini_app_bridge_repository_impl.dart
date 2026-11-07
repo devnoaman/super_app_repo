@@ -23,15 +23,14 @@ class MiniAppBridgeRepositoryImpl implements IMiniAppBridgeRepository {
     required AppConfig Function() currentConfig,
     required MiniAppEntity miniApp,
   }) async {
-    // Without a legacy API key, the mini app is ready on its first bridge call
-    // (handlers only answer the mini app's own origin, in the main frame).
-    // Once only: a kept-alive page keeps calling these handlers after its
-    // host screen (and its status notifier) is gone.
+    // Without a legacy API key, the mini app is ready on its first bridge
+    // call (handlers only answer the mini app's own origin, in the main
+    // frame). Catalog entries with an API key wait for `verifyApiKey`.
+    // Notify on every handshake so a reload can leave Loading again; the
+    // host controller ignores a Verified that is already showing.
     final apiKey = miniApp.apiKey;
-    var verified = apiKey != null && apiKey.isNotEmpty;
     void bridgeCalled() {
-      if (verified) return;
-      verified = true;
+      if (apiKey != null && apiKey.isNotEmpty) return;
       onVerified(Verified());
     }
 

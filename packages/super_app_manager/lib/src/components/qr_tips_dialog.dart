@@ -1,44 +1,58 @@
 import 'package:flutter/material.dart';
-import 'package:iconsax/iconsax.dart';
 
 import '../l10n/super_app_manager_strings.dart';
+import '../presentation/host_chrome.dart';
 
 Future<void> showQrTipsDialog(BuildContext context) {
-  final strings = context.samStrings;
-  final theme = Theme.of(context);
-  return showDialog<void>(
+  return showHostDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
-      icon: Icon(Iconsax.scan_barcode, color: theme.colorScheme.primary),
-      title: Text(strings.qrHowToUse),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final tip in strings.qrTips)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.check_circle_outline,
-                    size: 18,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(tip)),
-                ],
+    builder: (context) {
+      final strings = context.samStrings;
+      final muted = Theme.of(
+        context,
+      ).colorScheme.onSurface.withValues(alpha: 0.55);
+      final tone = HostTone.host(context);
+
+      return HostDialogCard(
+        footer: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ColoredBox(
+              color: ShellColor.hairline,
+              child: SizedBox(height: 1),
+            ),
+            HostButton.ink(
+              tone: tone,
+              label: strings.gotIt,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              strings.qrHowToUse,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
               ),
             ),
-        ],
-      ),
-      actions: [
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(strings.gotIt),
+            const SizedBox(height: 12),
+            for (final tip in strings.qrTips)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  tip,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 14, height: 1.4, color: muted),
+                ),
+              ),
+          ],
         ),
-      ],
-    ),
+      );
+    },
   );
 }

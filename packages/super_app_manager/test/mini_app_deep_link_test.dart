@@ -51,6 +51,34 @@ void main() {
       expect(_parse('http://app.example.com/m/events'), isNull);
     });
 
+    test('Home Screen shortcut is not a mini-app route', () {
+      expect(
+        _parse('superapp://s/events'),
+        const MiniAppDeepLink.shortcut('events'),
+      );
+      expect(
+        _parse('superapp://s/events/profile'),
+        const MiniAppDeepLink.shortcut('events'),
+      );
+      final shortcut = _parse('superapp://s/events/profile')!;
+      expect(shortcut.fromShortcut, isTrue);
+      expect(shortcut.route, isNull);
+      expect(shortcut, isNot(const MiniAppDeepLink('events')));
+      expect(_parse('superapp://s/'), isNull);
+      expect(_parse('https://app.example.com/s/events'), isNull);
+    });
+
+    test('shortcutUri uses the s host', () {
+      expect(
+        MiniAppDeepLink.shortcutUri('events').toString(),
+        'superapp://s/events',
+      );
+      expect(
+        MiniAppDeepLink.parse(MiniAppDeepLink.shortcutUri('a b')),
+        const MiniAppDeepLink.shortcut('a b'),
+      );
+    });
+
     test('an embedded URL stays a path', () {
       final link = _parse('superapp://m/events/https://evil.com/x')!;
       expect(link.route, startsWith('/https'));

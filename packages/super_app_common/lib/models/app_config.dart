@@ -11,6 +11,7 @@ abstract class AppConfig with _$AppConfig {
     required String apiEndpoint,
     @Default("en_US") String? deviceLocale,
     double? topSafeArea,
+
     /// Deprecated: use `shell.authorize()` / `shell.getAccessToken()`, which
     /// give each mini app its own short-lived, scoped credentials. This is
     /// the user's full session token, shared with every mini app.

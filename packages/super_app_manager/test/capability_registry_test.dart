@@ -181,6 +181,34 @@ void main() {
       expect(seen.bytes, [9]);
     });
 
+    test('scheduleAlarm', () async {
+      late ScheduleAlarmRequest seen;
+      final registry = CapabilityRegistry([
+        _FakeHandler(Capabilities.scheduleAlarm, (r) async {
+          seen = r;
+          return ScheduledAlarm(
+            id: 'a1',
+            at: r.at,
+            title: r.title,
+            url: r.url,
+          );
+        }),
+      ]);
+      final at = DateTime.utc(2026, 11, 6, 12);
+      final result = await _call(
+        registry,
+        Capabilities.scheduleAlarm,
+        ScheduleAlarmRequest(
+          at: at,
+          title: 'Stand-up',
+          url: 'https://meet.google.com/abc-defg-hij',
+        ),
+      );
+      expect(seen.title, 'Stand-up');
+      expect(seen.url, 'https://meet.google.com/abc-defg-hij');
+      expect(result.id, 'a1');
+    });
+
     test('launchUri', () async {
       late Uri seen;
       final registry = CapabilityRegistry([
@@ -192,6 +220,50 @@ void main() {
       final uri = Uri.parse('https://example.com/a?b=c');
       expect(await _call(registry, Capabilities.launchUri, uri), true);
       expect(seen, uri);
+    });
+
+    test('setCallActive', () async {
+      late bool seen;
+      final registry = CapabilityRegistry([
+        _FakeHandler<bool, void>(Capabilities.setCallActive, (r) async {
+          seen = r;
+        }),
+      ]);
+      await _call(registry, Capabilities.setCallActive, true);
+      expect(seen, isTrue);
+    });
+
+    test('reportIncomingCall', () async {
+      late IncomingCallRequest seen;
+      final registry = CapabilityRegistry([
+        _FakeHandler<IncomingCallRequest, void>(
+          Capabilities.reportIncomingCall,
+          (r) async {
+            seen = r;
+          },
+        ),
+      ]);
+      await _call(
+        registry,
+        Capabilities.reportIncomingCall,
+        const IncomingCallRequest(
+          callId: 'c1',
+          callerName: 'Amina',
+          payload: {'room': 'r1'},
+        ),
+      );
+      expect(seen.callId, 'c1');
+      expect(seen.payload['room'], 'r1');
+    });
+
+    test('takePendingCall null', () async {
+      final registry = CapabilityRegistry([
+        _FakeHandler<void, CallInfo?>(
+          Capabilities.takePendingCall,
+          (_) async => null,
+        ),
+      ]);
+      expect(await _call(registry, Capabilities.takePendingCall, null), isNull);
     });
   });
 }

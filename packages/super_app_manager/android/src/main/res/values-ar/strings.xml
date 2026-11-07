@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="super_app_incoming_channel">مكالمات واردة</string>
+    <string name="super_app_incoming_audio">مكالمة واردة</string>
+    <string name="super_app_incoming_video">مكالمة فيديو</string>
+    <string name="super_app_incoming_answer">رد</string>
+    <string name="super_app_incoming_decline">رفض</string>
+</resources>

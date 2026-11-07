@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="super_app_incoming_channel">Incoming calls</string>
+    <string name="super_app_incoming_audio">Incoming call</string>
+    <string name="super_app_incoming_video">Video call</string>
+    <string name="super_app_incoming_answer">Answer</string>
+    <string name="super_app_incoming_decline">Decline</string>
+</resources>

@@ -7,18 +7,18 @@ Reference for AI agents (and people) building a mini app for this Super App, or 
 ## 1. Mental model
 
 - **Super App (host)**: a Flutter mobile app (`apps/super_app_mobile`) that lists mini apps from a **catalog** and opens each one in a WebView (`MiniAppHostScreen`, `flutter_inappwebview`).
-- **Mini app**: a web app (usually Flutter web, e.g. `apps/camera_mini_app`; any HTML/JS app also works) that talks to the host through a JavaScript **bridge**. It never uses native plugins directly; it asks the host for **capabilities** (camera, QR, location, share, files, drafts, outbox, sign-in).
+- **Mini app**: a web app (usually Flutter web, e.g. `apps/camera_mini_app`; any HTML/JS app also works) that talks to the host through a JavaScript **bridge**. It never uses native plugins directly; it asks the host for **capabilities** (camera, QR, location, share, files, drafts, outbox, sign-in, alarms).
 - **Packages**
   - `packages/super_app_common`: shared contract. `Capabilities`, `ShellCapability`, `ShellEnvelope`, `ShellException` / `ShellErrorCode`, `ShellEvent`s, `AppConfig`, `EventsHandler` (wire names). No Flutter UI.
   - `packages/super_app_bridge`: what mini apps import. `getShellService()` returns `WebShellService` on web (bridge) or `MobileShellService` on iOS/Android (standalone, runs handlers in-process). Typed shortcuts live in `ShellOperations` (`lib/src/shell_operations.dart`).
-  - `packages/super_app_manager`: the host side. `MiniAppEntity` (catalog entry), `MiniAppHostScreen`, `CapabilityRegistry` + handlers, offline bundles, drafts, outbox, SSO, deep links, origin policy, overridable UI and strings.
+  - `packages/super_app_manager`: the host side. `MiniAppEntity` (catalog entry), `MiniAppHostScreen`, `CapabilityRegistry` + handlers, offline bundles, drafts, outbox, SSO, deep links, origin policy, overridable UI and strings. Host logout is `SuperAppHost.signOut(userId)`.
 
 Data flow for a capability call:
 
 ```
 mini app: await shell.scanQr()
   → JS: flutter_inappwebview.callHandler('shellInvoke', '{"op":"scanQr","payload":null}')
-  → host: origin check → permission check (requiredPermissions) → ScanQrHandler
+  → host: origin check → catalog allow-list (`requiredPermissions`) → user consent (`SuperAppPermissions`) → ScanQrHandler
   → host returns '{"ok":true,"data":"<qr text>"}'  (or {"ok":false,"code":"cancelled",...})
   → mini app: returns the String, or throws ShellException(code)
 ```
@@ -156,19 +156,19 @@ SSO, deep links, the origin policy and offline bundles only exist inside the hos
   "logo_url": "https://…/logo.png",
   "description": "…",
   "version": "1.4.0",                     // shown in "About app"
-  "required_version": "1.0.0",            // shown only; not enforced yet
+  "required_version": "1.0.0",            // mini app `version` must be >= this; otherwise UnauthorizedReason.version
   "url": "https://events.example.com",    // live URL; defines the allowed bridge origin
   "primary_color": "#007A3D",
-  "required_permissions": ["camera", "scan", "location", "fileSave", "share", "uri", "drafts", "outbox", "auth"],
+  "required_permissions": ["camera", "scan", "location", "fileSave", "share", "uri", "drafts", "outbox", "auth", "alarm", "microphone"],
   "auth_scopes": ["profile", "phone"],    // SSO scopes this mini app may request (default [])
   "offline": {"url": "https://cdn…/events-1.4.0.zip", "version": "1.4.0", "sha256": "…"},  // optional
   "api_key": null                         // deprecated: leave unset
 }
 ```
 
-- `required_permissions` is the allow-list. Any capability whose permission isn't listed returns `permissionDenied`.
+- `required_permissions` is the allow-list. Any capability whose permission isn't listed returns `permissionDenied`. Device capabilities (`camera`, `scan`, `location`, `fileSave`, `share`, `uri`, `alarm`, `microphone`) also prompt the user the first time; the choice is stored in `SuperAppPermissions.consent`. `auth` has its own consent sheet. `microphone` (and `camera` for video) also gates WebView `getUserMedia` for WebRTC.
 - If `api_key` is set (legacy), the mini app isn't shown until it calls `verify()` with that key. New entries leave it unset.
-- `UnauthorizedReason.version` exists, but nothing sets it today: `required_version` isn't checked.
+- `required_version` is enforced: if the catalog `version` is lower, the host shows `UnauthorizedReason.version` and does not load the WebView.
 - The demo catalog is hard-coded in `apps/super_app_mobile/lib/features/home/domain/repositories/i_home_repository.dart`. A real host fetches it from a server.
 
 ---
@@ -181,7 +181,7 @@ SSO, deep links, the origin policy and offline bundles only exist inside the hos
    - `window.superAppSetScrollOffset(px)`, a console stringifier and scroll tracking
 2. **Verifying.** The page finished loading. The host shows a "verifying" overlay until the mini app's **first bridge call**.
 3. **Verified.** The overlay goes away on the first `getConfiguration`, `shellInvoke` or `verifyApiKey` call from the allowed origin in the main frame. `getShellService()` calls `getConfiguration` automatically on start. A non-Flutter mini app **must call the bridge on start**, or it stays behind the overlay.
-4. **Error** (the page failed to load; retry screen) or **Unauthorized** (legacy API key mismatch).
+4. **Error** (the page failed to load; retry screen) or **Unauthorized** (`required_version` too low, or a legacy API key mismatch).
 
 While the mini app is open, the host pushes changes to it:
 
@@ -260,13 +260,20 @@ Every call returns its result or throws `ShellException(code, message)`:
 | `enqueueRequest`, `listOutbox`, `removeOutboxItem`, `flushOutbox` | same names | `outbox` | `OutboxItem` / `List` / `bool` / `int` |
 | `authorize({scopes})` | `authorize` | `auth` | `AuthCode` |
 | `getAccessToken({scopes})` | `getAccessToken` | `auth` | `AccessToken` |
+| `scheduleAlarm`, `cancelAlarm`, `listAlarms` | same names | `alarm` | `ScheduledAlarm` / `bool` / `List` |
+| `setCallActive(bool)` | `setCallActive` | `microphone` | `void` |
+| `reportIncomingCall({callId, callerName, …})` | `reportIncomingCall` | `microphone` | `void` |
+| `reportOutgoingCall({callId, callerName, …})` | `reportOutgoingCall` | `microphone` | `void` |
+| `endCall(id)` | `endCall` | `microphone` | `void` |
+| `updateCall(id, {muted, held, connected})` | `updateCall` | `microphone` | `void` |
+| `takePendingCall()` | `takePendingCall` | `microphone` | `CallInfo?` |
 
 Error codes (`ShellErrorCode`):
 
 | Code | Meaning |
 |---|---|
 | `cancelled` | The user dismissed a picker, prompt or consent sheet. Usually ignore it. |
-| `permissionDenied` | Permission missing from `required_permissions`, or a scope not in `auth_scopes`. |
+| `permissionDenied` | Permission missing from `required_permissions`, the user denied it, or a scope not in `auth_scopes`. |
 | `notSupported` | Not inside a Super App, the host is too old, or there's no implementation (e.g. no SSO provider). |
 | `unknownCapability` | The host has no handler for `op`. |
 | `unauthenticated` | Nobody is signed in to the Super App (SSO). |
@@ -287,7 +294,9 @@ try {
 - **Outbox** (requests that must eventually reach the server): sent now if possible, otherwise retried with backoff from 5 s up to 1 h, honoring `Retry-After`, up to 8 attempts, even after the mini app closes. Same-`service` requests are sent in order. An `Idempotency-Key` header (the item id) is added unless you set one. A 2xx response means `sent`; 408, 429 and 5xx are retried; any other 4xx is `failed`. By default a mini app may only queue requests to its own host and its subdomains. Headers are stored as given, so a queued token can expire; queue again with a fresh token if it fails with 401.
 - **SSO**: the user signs in to the Super App once, and mini apps never show a login screen. `authorize(scopes:)` returns a one-time code for **your backend** to redeem server to server (preferred). `getAccessToken(scopes:)` returns a short-lived token for your API (when there's no backend); the host caches it. The first request per user, mini app and scope set shows a consent sheet; afterwards it's silent. `sessionChanges` emits the new user id, or `null` on sign-out; drop local session data then. Outside the Super App, use your own login redirect.
 - **Deep links**: `superapp://m/<miniAppId>/<route>?query#fragment` (the scheme is per host, `SuperAppHost.deepLinkScheme`). On a cold open the route arrives as `shell.launchRoute`; while the mini app is open it arrives as `NavigateEvent`. Routes are validated: a single leading `/`, no scheme or host, no backslashes or control characters, at most 2048 characters. Treat them as user input.
+- **Home Screen shortcuts**: host-owned (`SuperAppShortcuts.pin`), not a mini-app capability. URI is `superapp://s/<miniAppId>` — host `s` is never a launch route. Native pin lives in the `super_app_manager` plugin. Android pins a launcher shortcut; iOS adds a Home Screen quick action (long-press the Super App icon); macOS is unsupported. A cold tap skips Super App Home and opens that mini app full screen (`LoadingMiniAppScreen` splash). Close returns to Super App Home.
 - **Online status**: `shell.isOnline`, updated through config pushes.
+- **WebRTC / VoIP**: declare `microphone` (and `camera` for video). `getUserMedia` is granted only for the mini app's main-frame origin after consent and the OS prompt. Call `shell.setCallActive(true)` for the duration of the call so keep-alive does not expire or pause the WebView. Incoming lock-screen ringing is host-native (CallKit + PushKit on iOS, ConnectionService + full-screen intent on Android). A push payload must include `miniAppId` and `callId`; answer opens this mini app. While open, `shell.reportIncomingCall(...)` rings the same OS UI. Read `shell.takePendingCall()` / `shell.callActions` for the join payload, then WebRTC. `setCallActive(false)` and `endCall` end the system call. The PushKit token is host-owned (`SuperAppCalls.voipToken`); do not expect it inside the mini app.
 
 ---
 
@@ -327,6 +336,7 @@ window.onNavigate        = (route) => { router.push(route); return true; };
 window.onOutboxChanged   = (json) => updateOutbox(JSON.parse(json));
 window.onSessionChanged  = (userId) => { if (userId == null) signOutLocally(); };
 window.onVisibilityChanged = (visible) => { visible ? resumeWork() : pauseWork(); };
+window.onCallAction = (json) => onCall(JSON.parse(json)); // {action, callId, miniAppId, payload, …}
 
 const launchRoute = window.superAppHost?.launchRoute ?? null;
 const hostId      = window.superAppHost?.host ?? null;
@@ -351,6 +361,11 @@ Payloads and results (`data`) per `op`. Times are epoch milliseconds and bytes a
 | `removeOutboxItem` | `{id}` | boolean |
 | `authorize` | `{scopes: [...]}` | `{code, expiresAt, scopes}` |
 | `getAccessToken` | `{scopes: [...]}` | `{token, tokenType, expiresAt, scopes}` |
+| `setCallActive` | `true` \| `false` | `null` |
+| `reportIncomingCall` / `reportOutgoingCall` | `{callId, callerName, handle?, hasVideo?, route?, payload?}` | `null` |
+| `endCall` | `{callId}` | `null` |
+| `updateCall` | `{callId, muted?, held?, connected?}` | `null` |
+| `takePendingCall` | `null` | `{callId, miniAppId, callerName, handle, hasVideo, route, payload, outgoing}` or `null` |
 
 The source of truth for these shapes is the `toJson` / `fromJson` methods in `packages/super_app_common/lib/capabilities/`.
 
@@ -377,6 +392,14 @@ Navigator.push(context, MaterialPageRoute(builder: (_) => MiniAppHostScreen(
 )));
 ```
 
+One-time **Android Gradle** setup: apply `packages/super_app_manager/android/host_desugaring.gradle` from the host's **project** `android/build.gradle.kts` (not `app/build.gradle.kts`), at the top, before other `subprojects` blocks. Alarms pull in `flutter_local_notifications`, which requires core library desugaring on `:app`. The plugin cannot set that after `:app` is evaluated. See root `ReadMe.md` Step 5.
+
+```kotlin
+findProject(":super_app_manager")?.let { manager ->
+    apply(from = File(manager.projectDir, "host_desugaring.gradle"))
+}
+```
+
 One-time host setup in `main()` (see `apps/super_app_mobile/lib/main.dart`):
 
 ```dart
@@ -384,15 +407,23 @@ SuperAppHost.id = (await PackageInfo.fromPlatform()).packageName;
 SuperAppHost.deepLinkScheme = 'superapp';    // must be unique per super app on the device
 SuperAppAuth.provider = MyIdpAuthProvider(); // SSO; the demo uses DemoAuthProvider (fake)
 SuperAppOutbox.start();
+await SuperAppAlarms.start();
+await SuperAppShortcuts.start();
+await SuperAppCalls.start(localizedName: 'Super App');
+// SuperAppCalls.actions → open the mini app on CallAction.answered
+// SuperAppCalls.voipTokenChanges → upload the PushKit token to the call gateway
 ```
+
+On sign-out or account switch: `await SuperAppHost.signOut(user.id)`, then update `AppConfig.userId`. Do not call the individual revoke/clear APIs.
 
 Optional host customization:
 
 - `SuperAppManagerUiScope(ui: SuperAppManagerUi(...))`: replace the app bar, loading, verifying, error, unauthorized, external-link, save-file, scanner, location, info, consent and report UI.
 - `SuperAppManagerLocalizations(locales: {...})`: strings (English and Arabic built in).
 - `CapabilityRegistry.instance.register(...)`: host-specific capabilities.
-- `SuperAppKeepAlive.duration` / `maxEntries`: how long and how many closed mini apps stay warm (`Duration.zero` turns it off). `SuperAppKeepAlive.clear()` destroys all parked WebViews (or one, with `miniAppId:`).
-- On sign-out: `SuperAppKeepAlive.clear()`, `SuperAppAuth.clearTokens()`, `SuperAppDrafts.storage.clear(userId:)`, `SuperAppOutbox.storage.clear(userId:)`.
+- `SuperAppKeepAlive.duration` / `maxEntries`: how long and how many closed mini apps stay warm (`Duration.zero` turns it off). `SuperAppKeepAlive.clear()` destroys all parked WebViews (or one, with `miniAppId:`). Host logout already clears them.
+- Revoke one mini app from Settings with `SuperAppAuth.consent.revoke(userId, miniAppId:)` / `SuperAppPermissions.consent.revoke(...)`.
+- `SuperAppAlarms.taps` opens the mini app; `url` destinations are launched by the host.
 
 To add a new capability (affects every mini app): define it in `Capabilities` (common), add a `CapabilityHandler` in the manager's `defaultCapabilityHandlers()`, optionally add a shortcut in `ShellOperations` (bridge), and add a codec round-trip test in `capability_registry_test.dart`.
 
@@ -432,7 +463,9 @@ For a capability specific to one super app or mini app (no package changes): sha
 | Injected scripts (`superAppHost`, scroll) | `packages/super_app_manager/lib/src/utils/web_user_events.dart` |
 | Origin policy | `packages/super_app_manager/lib/src/utils/bridge_origin_policy.dart` |
 | Offline bundles | `packages/super_app_manager/lib/src/offline/` |
-| Drafts / outbox / SSO | `packages/super_app_manager/lib/src/{drafts,outbox,auth}/`, `lib/src/capabilities/handlers/` |
+| Drafts / outbox / SSO / alarms | `packages/super_app_manager/lib/src/{drafts,outbox,auth,alarms}/`, `lib/src/capabilities/handlers/` |
+| Android core library desugaring | `packages/super_app_manager/android/host_desugaring.gradle` (apply from host `android/build.gradle.kts`) |
+| Home Screen shortcuts | `packages/super_app_manager/lib/src/shortcuts/`, `apps/super_app_mobile/lib/features/deep_links/shortcut_launch_gate.dart` |
 | Keep-alive | `packages/super_app_manager/lib/src/keep_alive/super_app_keep_alive.dart` |
 | Deep links | `packages/super_app_manager/lib/src/deep_links/mini_app_deep_link.dart`, `apps/super_app_mobile/lib/features/deep_links/deep_link_handler.dart` |
 | Example mini app | `apps/camera_mini_app/lib/main.dart` |

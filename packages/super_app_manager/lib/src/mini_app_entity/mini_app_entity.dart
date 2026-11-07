@@ -15,6 +15,7 @@ abstract class MiniAppEntity with _$MiniAppEntity {
     required String version,
     @JsonKey(name: 'required_version') required String requiredVersion,
     required String url,
+
     /// Deprecated: leave unset. When set, the mini app must still send this
     /// key (`verifyApiKey`) before it is shown. The key ships in the mini
     /// app's public JavaScript, so it is not a secret; the bridge's origin

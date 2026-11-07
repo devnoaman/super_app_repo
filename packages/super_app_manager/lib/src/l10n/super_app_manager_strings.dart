@@ -61,21 +61,30 @@ abstract class SuperAppManagerStrings {
   String get aboutApp;
   String get aboutSection;
   String get requiredPermissions;
+  String get thisAppCan => 'This app can';
+  String permissionLabel(String permission) => permission;
+  String permissionDetail(String permission) => '';
   String get gotIt;
   String get version;
   String get minRequiredVersion;
   String get verifying;
   String loadError(String error);
+  String get addToHomeScreen;
+  String get addToHomeScreenIosHint;
+  String get addToHomeScreenPinned;
+  String get addToHomeScreenUnsupported;
 
   // External links
   String externalLinkTitle(String appName);
   String get externalLinkMessage;
   String get proceed;
+  String get open => proceed;
   String couldNotOpenLink(String target);
 
   // Sign-in consent
   String authConsentTitle(String appName);
   String get authConsentMessage;
+  String get dontAllow => cancel;
 
   /// Always shared: which account is signing in.
   String get authScopeIdentity;
@@ -84,6 +93,9 @@ abstract class SuperAppManagerStrings {
   /// shown as-is, so hosts with custom scopes should override this.
   String authScopeLabel(String scope);
   String get allow;
+
+  String permissionConsentTitle(String appName);
+  String get permissionConsentMessage;
 
   // Load failure screen
   String get failedNetworkTitle;
@@ -131,6 +143,8 @@ abstract class SuperAppManagerStrings {
   String get currentVersion;
   String get requiredVersion;
   String get updateAppHint;
+  String versionNeeds(String current, String required) =>
+      'This app is $current. It needs $required.';
 
   // Loading screen
   String get loadingStepIdentity;

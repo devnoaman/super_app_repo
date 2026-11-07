@@ -1,6 +1,8 @@
 // This provider is located at:
 // packages/apps/shell_app/lib/features/home/presentation/providers/home_provider.dart
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_app_manager/super_app_manager.dart';
 // import 'package:shared/shared.dart';
@@ -16,7 +18,9 @@ class MiniAppsNotifier extends AsyncNotifier<List<MiniAppEntity>> {
   @override
   Future<List<MiniAppEntity>> build() async {
     final repo = ref.watch(homeRepositoryProvider);
-    return repo.getAvailableMiniApps();
+    final apps = await repo.getAvailableMiniApps();
+    unawaited(SuperAppOffline.preload(apps));
+    return apps;
   }
 }
 

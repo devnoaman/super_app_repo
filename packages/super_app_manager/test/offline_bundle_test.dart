@@ -21,6 +21,7 @@ Uint8List _zip(Map<String, String> files) {
 String _sha(List<int> bytes) => sha256.convert(bytes).toString();
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory root;
   late Map<String, Uint8List> served;
   late int downloads;
@@ -33,11 +34,14 @@ void main() {
     store = OfflineBundleStore(
       root: () async => root,
       client: MockClient((request) async {
-        downloads++;
         final body = served[request.url.path];
-        return body == null
-            ? http.Response('missing', 404)
-            : http.Response.bytes(body, 200);
+        if (body == null) return http.Response('missing', 404);
+        final etag = sha256.convert(body).toString();
+        if (request.method == 'HEAD') {
+          return http.Response('', 200, headers: {'etag': etag});
+        }
+        downloads++;
+        return http.Response.bytes(body, 200, headers: {'etag': etag});
       }),
     );
   });
@@ -247,6 +251,101 @@ void main() {
         policy.isExternal(Uri.parse('https://events.example.com/x')),
         isFalse,
       );
+    });
+  });
+
+  group('live capture', () {
+    MiniAppEntity liveApp() => MiniAppEntity.fromJson({
+      'id': 'events',
+      'name': 'Events',
+      'version': '1',
+      'required_version': '1',
+      'url': 'https://events.example.com/',
+      'primary_color': '#00897B',
+      'required_permissions': <String>[],
+    });
+
+    void publishSite(Map<String, String> files) {
+      served.clear();
+      files.forEach((path, body) {
+        served[path.startsWith('/') ? path : '/$path'] = Uint8List.fromList(
+          utf8.encode(body),
+        );
+      });
+    }
+
+    test('packs the live site and serves it next time', () async {
+      publishSite({
+        'index.html': '<html><script src="main.dart.js"></script></html>',
+        'main.dart.js': 'window.app = true;',
+        'assets/AssetManifest.json': '{"assets/hi.png":["assets/hi.png"]}',
+        'assets/hi.png': 'png',
+      });
+
+      SuperAppOffline.store = store;
+      SuperAppConnectivity.debugSetOnline(true);
+      addTearDown(() {
+        SuperAppOffline.store = OfflineBundleStore();
+        SuperAppConnectivity.debugSetOnline(true);
+      });
+
+      final app = liveApp();
+      expect(await SuperAppOffline.prepare(app), isNull);
+      final packed = await SuperAppOffline.capture(app);
+      expect(packed, isNotNull);
+      expect(
+        File('${packed!.directory.path}/assets/hi.png').readAsStringSync(),
+        'png',
+      );
+
+      final server = await SuperAppOffline.prepare(app);
+      expect(server, isNotNull);
+      final js = await server!.respond(server.origin.resolve('main.dart.js'));
+      expect(utf8.decode(js.data), 'window.app = true;');
+    });
+
+    test('skips SPA fallbacks and reuses an unchanged capture', () async {
+      publishSite({
+        'index.html': '<html><script src="main.dart.js"></script></html>',
+        'main.dart.js': 'import "missing.wasm";',
+        'missing.wasm': '<!DOCTYPE html><html>spa</html>',
+      });
+      final first = await store.capture(
+        'events',
+        Uri.parse('https://events.example.com/'),
+      );
+      expect(
+        File('${first.directory.path}/missing.wasm').existsSync(),
+        isFalse,
+      );
+      final before = downloads;
+      final second = await store.capture(
+        'events',
+        Uri.parse('https://events.example.com/'),
+      );
+      expect(second.directory.path, first.directory.path);
+      expect(downloads, before);
+    });
+
+    test('loads the captured copy when the device is offline', () async {
+      publishSite({
+        'index.html': '<html>offline</html>',
+        'main.dart.js': 'v1',
+      });
+      SuperAppOffline.store = store;
+      SuperAppConnectivity.debugSetOnline(true);
+      addTearDown(() {
+        SuperAppOffline.store = OfflineBundleStore();
+        SuperAppConnectivity.debugSetOnline(true);
+      });
+
+      await SuperAppOffline.capture(liveApp());
+      SuperAppConnectivity.debugSetOnline(false);
+      served.clear();
+      final server = await SuperAppOffline.prepare(liveApp());
+      expect(server, isNotNull);
+      final html = await server!.respond(server.origin);
+      expect(utf8.decode(html.data), '<html>offline</html>');
     });
   });
 

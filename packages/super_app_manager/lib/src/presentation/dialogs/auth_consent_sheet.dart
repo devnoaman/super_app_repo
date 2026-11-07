@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/super_app_manager_strings.dart';
 import '../../mini_app_entity/mini_app_entity.dart';
+import '../host_chrome.dart';
 
 /// Asks whether [miniApp] may sign the user in with [scopes]. Resolves to
 /// `true` when allowed.
@@ -10,9 +11,8 @@ Future<bool> showAuthConsentSheet(
   required MiniAppEntity miniApp,
   required List<String> scopes,
 }) async {
-  final allowed = await showModalBottomSheet<bool>(
+  final allowed = await showHostSheet<bool>(
     context: context,
-    showDragHandle: true,
     builder: (_) => _AuthConsentSheet(miniApp: miniApp, scopes: scopes),
   );
   return allowed ?? false;
@@ -28,70 +28,67 @@ class _AuthConsentSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = context.samStrings;
-    final logo = miniApp.logoUrl;
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.55);
     final items = [
       strings.authScopeIdentity,
       for (final s in scopes) strings.authScopeLabel(s),
     ];
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: miniApp.primaryColor.withValues(alpha: .15),
-              foregroundImage: logo == null ? null : NetworkImage(logo),
-              child: Icon(Icons.apps_rounded, color: miniApp.primaryColor),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              strings.authConsentTitle(miniApp.name),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              strings.authConsentMessage,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 16),
-            for (final item in items)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  Icons.check_circle_outline_rounded,
-                  color: theme.colorScheme.primary,
-                ),
-                title: Text(item),
-              ),
-            const SizedBox(height: 16),
-            Row(
+      top: false,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: Text(strings.cancel),
+                HostIdentity(miniApp: miniApp, markSize: 40),
+                const SizedBox(height: 18),
+                Text(
+                  strings.authConsentTitle(miniApp.name),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    height: 1.3,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(context).pop(true),
-                    child: Text(strings.allow),
-                  ),
+                const SizedBox(height: 6),
+                Text(
+                  strings.authConsentMessage,
+                  style: TextStyle(fontSize: 14, height: 1.4, color: muted),
                 ),
+                const SizedBox(height: 16),
+                for (final item in items)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        Icon(Icons.person_outline, size: 22, color: muted),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            item,
+                            style: const TextStyle(fontSize: 15, height: 1.3),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 12),
               ],
             ),
-          ],
-        ),
+          ),
+          ShellSplitBar(
+            dismissLabel: strings.dontAllow,
+            confirmLabel: strings.allow,
+            onDismiss: () => Navigator.of(context).pop(false),
+            onConfirm: () => Navigator.of(context).pop(true),
+          ),
+        ],
       ),
     );
   }

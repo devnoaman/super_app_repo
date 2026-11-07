@@ -10,7 +10,12 @@ export './src/host/super_app_host.dart';
 export './src/keep_alive/super_app_keep_alive.dart' show SuperAppKeepAlive;
 export './src/auth/super_app_auth.dart';
 export './src/auth/auth_consent_store.dart';
+export './src/permissions/super_app_permissions.dart';
+export './src/permissions/permission_consent_store.dart';
+export './src/utils/app_version.dart';
 export 'package:super_app_common/capabilities/auth.dart';
+export 'package:super_app_common/capabilities/calls.dart';
+export 'package:super_app_common/models/shell_event.dart';
 export 'package:super_app_common/capabilities/shell_capability.dart'
     show ShellException, ShellErrorCode;
 export './src/drafts/draft_storage.dart';
@@ -23,6 +28,25 @@ export './src/offline/super_app_offline.dart';
 export './src/outbox/outbox_storage.dart';
 export './src/outbox/sqlite_outbox_storage.dart';
 export './src/outbox/super_app_outbox.dart';
+export './src/alarms/alarm_storage.dart';
+export './src/alarms/sqlite_alarm_storage.dart';
+export './src/alarms/alarm_scheduler.dart';
+export './src/alarms/super_app_alarms.dart';
+export './src/media/super_app_call_session.dart';
+export './src/media/super_app_calls.dart';
+export './src/media/call_platform.dart'
+    show CallsPlatform, InMemoryCallsPlatform;
+export './src/shortcuts/shortcut_pinner.dart';
+export './src/shortcuts/super_app_shortcuts.dart';
+export './src/presentation/add_to_home_screen_button.dart';
+export './src/presentation/mini_app_info_sheet.dart';
+export './src/presentation/host_chrome.dart'
+    show
+        showHostSheet,
+        showHostDialog,
+        HostSheet,
+        HostDialogCard,
+        ShellSplitBar;
 export './src/typedefs/host_screen_typedefs.dart';
 export './src/debug/bridge_debugger.dart' show BridgeDebugger;
 export './src/l10n/super_app_manager_strings.dart'

@@ -1,3 +1,17 @@
-## 0.0.1
+## Unreleased
 
-* TODO: Describe initial release.
+* Incoming lock-screen ringing: CallKit + PushKit (iOS) and ConnectionService +
+  full-screen incoming UI (Android). Mini apps call `reportIncomingCall` /
+  `takePendingCall` / `callActions`; the host starts `SuperAppCalls` and
+  forwards FCM with `IncomingCallNotifier.show` or `handlePush`.
+* WebRTC in mini-app WebViews: `microphone` catalog permission, `getUserMedia`
+  gated on allow-list + consent + OS, `shell.setCallActive` so keep-alive does
+  not expire or pause a live call.
+* `SuperAppHost.signOut(userId)` — one host call on logout or account switch:
+  parked WebViews, cached tokens, auth and permission consent, drafts, outbox,
+  and scheduled alarms (OS notifications are cancelled).
+* Catalog `required_version` is enforced (`UnauthorizedReason.version`).
+* First-use user consent for device capabilities (`SuperAppPermissions`).
+* Default "Send report" shares diagnostic text; override `sendReport` to post
+  to a backend.
+* Catalog `storage` permission removed (it was never a capability).

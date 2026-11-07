@@ -1,3 +1,4 @@
+import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -6,8 +7,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:super_app_mobile/features/app_config/app_config_provider.dart';
 import 'package:super_app_mobile/features/auth/demo_auth_provider.dart';
 import 'package:super_app_mobile/features/deep_links/deep_link_handler.dart';
+import 'package:super_app_mobile/features/deep_links/shortcut_launch_gate.dart';
 import 'package:super_app_manager/super_app_manager.dart';
 import 'package:super_app_mobile/features/home/presentation/home_screen.dart';
+import 'package:super_app_mobile/features/shell/super_app_shell_ui.dart';
 
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -31,6 +34,18 @@ Future<void> main() async {
   }
   // Sends requests mini apps queued while offline or before the app closed.
   SuperAppOutbox.start();
+  await SuperAppAlarms.start();
+  await SuperAppShortcuts.start();
+  await SuperAppCalls.start(localizedName: 'Super App');
+  if (SuperAppLaunch.shortcutMiniAppId == null) {
+    final initial = await AppLinks().getInitialLink();
+    if (initial != null) {
+      final link = MiniAppDeepLink.parse(initial);
+      if (link != null && link.fromShortcut) {
+        SuperAppLaunch.shortcutMiniAppId = link.miniAppId;
+      }
+    }
+  }
   // Add ProviderScope at the root of the application.
 
   runApp(
@@ -50,6 +65,7 @@ class SuperApp extends ConsumerStatefulWidget {
 class _SuperAppState extends ConsumerState<SuperApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+  late final Widget _home;
   late final _deepLinks = DeepLinkHandler(
     ref: ref,
     navigatorKey: _navigatorKey,
@@ -59,6 +75,10 @@ class _SuperAppState extends ConsumerState<SuperApp> {
   @override
   void initState() {
     super.initState();
+    final shortcutId = SuperAppLaunch.shortcutMiniAppId;
+    _home = shortcutId != null
+        ? ShortcutLaunchGate(miniAppId: shortcutId)
+        : const HomeScreen();
     _deepLinks.start();
   }
 
@@ -101,7 +121,11 @@ class _SuperAppState extends ConsumerState<SuperApp> {
         // brightness: Brightness.light,
       ),
       //
-      home: HomeScreen(),
+      builder: (context, child) => SuperAppManagerUiScope(
+        ui: SuperAppShellUi.manager,
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: _home,
     );
   }
 }

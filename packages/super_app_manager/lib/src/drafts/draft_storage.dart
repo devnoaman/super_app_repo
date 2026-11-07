@@ -33,8 +33,9 @@ abstract class DraftStorage {
 
   Future<bool> delete(DraftScope scope, String service, String id);
 
-  /// Deletes every draft matching all given filters, e.g. `userId` on
-  /// logout or `miniAppId` when a mini app is removed. Returns the count.
+  /// Deletes every draft matching all given filters. Host logout uses
+  /// [SuperAppHost.signOut]; pass `miniAppId` when a mini app is removed.
+  /// Returns the count.
   Future<int> clear({String? userId, String? miniAppId, String? service});
 }
 

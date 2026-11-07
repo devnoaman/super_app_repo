@@ -26,7 +26,6 @@ class HomeRepositoryImpl implements IHomeRepository {
         primaryColor: Color(0xff007A3D),
         requiredPermissions: [
           'camera',
-          'storage',
           'scan',
           'location',
           'uri',
@@ -45,13 +44,18 @@ class HomeRepositoryImpl implements IHomeRepository {
         primaryColor: const Color.fromARGB(255, 231, 224, 42),
         requiredPermissions: [
           'camera',
-          'storage',
           'scan',
           'location',
           'uri',
           'fileSave',
           'share',
+          'drafts',
+          'outbox',
+          'auth',
+          'alarm',
+          'microphone',
         ],
+        authScopes: ['profile', 'phone'],
       ),
     ];
   }
@@ -78,7 +82,6 @@ class HomeRepositoryImpl implements IHomeRepository {
       primaryColor: const Color(0xff5E35B1),
       requiredPermissions: [
         'camera',
-        'storage',
         'scan',
         'location',
         'uri',
@@ -87,6 +90,8 @@ class HomeRepositoryImpl implements IHomeRepository {
         'drafts',
         'outbox',
         'auth',
+        'alarm',
+        'microphone',
       ],
       authScopes: ['profile', 'phone'],
       offline: _devBundle(),

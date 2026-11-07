@@ -135,6 +135,8 @@ melos run build_runner
 2. **Navigator Access**: `AppOperations.navigatorKey` must be set before native dialogs/actions occur
 3. **Event Listening**: Mini Apps listen to `ShellService.events` stream for host-initiated actions (e.g., QR scan completion)
 4. **Config Propagation**: Always fetch and cache `AppConfig` - it contains user context, theme, API endpoints
+5. **Android desugaring**: any Android app that depends on `super_app_manager` must apply `packages/super_app_manager/android/host_desugaring.gradle` from project `android/build.gradle.kts` (not `app/build.gradle.kts`) before other `subprojects` blocks. See root `ReadMe.md` Step 5.
+6. **Host sign-out**: `await SuperAppHost.signOut(user.id)`, then update `AppConfig.userId`. Do not call the individual revoke/clear APIs. Per-mini-app revoke from Settings uses `SuperAppAuth.consent.revoke(userId, miniAppId:)` / `SuperAppPermissions.consent.revoke(...)`. See root `ReadMe.md` Sign-out.
 
 ## When Adding New Features
 

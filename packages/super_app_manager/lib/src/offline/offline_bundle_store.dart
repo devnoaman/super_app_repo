@@ -301,6 +301,341 @@ class OfflineBundleStore {
     final appDir = await _appDir(miniAppId);
     if (await appDir.exists()) await appDir.delete(recursive: true);
   }
+
+  /// Packs the live mini app at [url] onto disk so the next open can run
+  /// without the network. Concurrent calls for the same mini app share one
+  /// capture. If the remote entry file has not changed, the installed copy
+  /// is reused.
+  Future<InstalledBundle> capture(String miniAppId, Uri url) {
+    final key = '$miniAppId@live';
+    return _installing[key] ??= _capture(miniAppId, url).whenComplete(() {
+      _installing.remove(key);
+    });
+  }
+
+  Future<InstalledBundle> _capture(String miniAppId, Uri url) async {
+    final allowed =
+        url.scheme == 'https' || (kDebugMode && url.scheme == 'http');
+    if (!allowed) {
+      throw OfflineBundleException('Live capture must be https: $url');
+    }
+    final root = url.replace(query: '', fragment: '');
+    final origin = root.hasEmptyPath || root.path.endsWith('/')
+        ? root
+        : root.replace(path: '${p.url.dirname(root.path)}/');
+
+    final owned = _client == null;
+    final client = _client ?? http.Client();
+    try {
+      final fingerprint = await _fingerprint(client, origin);
+      if (fingerprint == null) {
+        throw OfflineBundleException('No index.html at $origin');
+      }
+      final existing = await installed(miniAppId, version: fingerprint);
+      if (existing != null && existing.version == fingerprint) {
+        return existing;
+      }
+
+      final appDir = await _appDir(miniAppId);
+      await appDir.create(recursive: true);
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      final staging = Directory(p.join(appDir.path, '.staging-$stamp'));
+      await staging.create(recursive: true);
+      try {
+        await _downloadLiveSite(client, origin, staging);
+        if (!await File(p.join(staging.path, 'index.html')).exists()) {
+          throw const OfflineBundleException(
+            'Live capture has no index.html at its root',
+          );
+        }
+
+        final target = Directory(
+          p.join(appDir.path, _versionDirName(fingerprint)),
+        );
+        if (await target.exists()) await target.delete(recursive: true);
+        await staging.rename(target.path);
+        await File(
+          p.join(target.path, _marker),
+        ).writeAsString(fingerprint, flush: true);
+        await _prune(appDir, keep: target.path);
+        return InstalledBundle(
+          miniAppId: miniAppId,
+          version: fingerprint,
+          directory: target,
+        );
+      } catch (_) {
+        await _deleteQuietly(staging);
+        rethrow;
+      }
+    } finally {
+      if (owned) client.close();
+    }
+  }
+
+  Future<String?> _fingerprint(http.Client client, Uri origin) async {
+    for (final name in [
+      'main.dart.js',
+      'main.dart.wasm',
+      'flutter_bootstrap.js',
+      'index.html',
+    ]) {
+      final uri = origin.resolve(name);
+      try {
+        final head = await client.head(uri);
+        if (head.statusCode == 200 &&
+            !_spaFallback(name, head.headers['content-type'], const [])) {
+          final tag =
+              head.headers['etag'] ?? head.headers['last-modified'] ?? '';
+          if (tag.isNotEmpty) {
+            return 'live-${keyFor('$name:$tag')}';
+          }
+        }
+      } catch (_) {
+        // Some hosts reject HEAD; fall through to GET.
+      }
+      final bytes = await _getLive(client, uri, name);
+      if (bytes != null && bytes.isNotEmpty) {
+        return 'live-${sha256.convert(bytes).toString().substring(0, 24)}';
+      }
+    }
+    return null;
+  }
+
+  Future<void> _downloadLiveSite(
+    http.Client client,
+    Uri origin,
+    Directory into,
+  ) async {
+    var frontier = [..._liveSeeds];
+    final seen = <String>{};
+    var extracted = 0;
+    while (frontier.isNotEmpty) {
+      final batch = [
+        for (final path in frontier)
+          if (seen.add(path)) path,
+      ];
+      frontier = [];
+      final discovered = await Future.wait(
+        batch.map((path) async {
+          final bytes = await _getLive(client, origin.resolve(path), path);
+          if (bytes == null) return const <String>[];
+          extracted += bytes.length;
+          if (extracted > maxExtractedBytes) {
+            throw OfflineBundleException(
+              'Live capture expands past $maxExtractedBytes bytes',
+            );
+          }
+          final out = resolveInside(into.path, path);
+          if (out == null) return const <String>[];
+          await Directory(p.dirname(out)).create(recursive: true);
+          await File(out).writeAsBytes(bytes, flush: true);
+          return _refsIn(origin, path, bytes).toList();
+        }),
+      );
+      frontier.addAll(discovered.expand((paths) => paths));
+    }
+  }
+
+  Future<List<int>?> _getLive(
+    http.Client client,
+    Uri uri,
+    String relative,
+  ) async {
+    final allowed =
+        uri.scheme == 'https' || (kDebugMode && uri.scheme == 'http');
+    if (!allowed) return null;
+    final response = await client.get(uri);
+    if (response.statusCode != 200) return null;
+    if (response.bodyBytes.length > maxBundleBytes) {
+      throw OfflineBundleException(
+        'File is larger than $maxBundleBytes bytes: $uri',
+      );
+    }
+    if (_spaFallback(
+      relative,
+      response.headers['content-type'],
+      response.bodyBytes,
+    )) {
+      return null;
+    }
+    return response.bodyBytes;
+  }
+
+  static bool _spaFallback(
+    String relative,
+    String? contentType,
+    List<int> bytes,
+  ) {
+    final wantsHtml =
+        relative.endsWith('.html') ||
+        relative.endsWith('.htm') ||
+        relative.endsWith('/');
+    if (wantsHtml) return false;
+    final type = contentType ?? '';
+    if (type.contains('text/html')) return true;
+    if (bytes.length < 15) return false;
+    final head = utf8.decode(bytes.take(32).toList(), allowMalformed: true);
+    final trimmed = head.trimLeft().toLowerCase();
+    return trimmed.startsWith('<!doctype html') || trimmed.startsWith('<html');
+  }
+
+  static Iterable<String> _refsIn(
+    Uri origin,
+    String relative,
+    List<int> bytes,
+  ) sync* {
+    final ext = p.url.extension(relative).toLowerCase();
+    if (!_textExts.contains(ext)) return;
+    late final String text;
+    try {
+      text = utf8.decode(bytes);
+    } on FormatException {
+      return;
+    }
+    for (final match in _refPattern.allMatches(text)) {
+      final raw = match.group(1) ?? match.group(2) ?? match.group(3);
+      if (raw == null) continue;
+      final path = _resolveRef(origin, relative, raw);
+      if (path != null) yield path;
+    }
+    if (relative.endsWith('AssetManifest.json') ||
+        relative.endsWith('AssetManifest.bin.json') ||
+        relative.endsWith('FontManifest.json')) {
+      yield* _assetPathsInJson(text);
+    }
+  }
+
+  static String? _resolveRef(Uri origin, String from, String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty ||
+        trimmed.startsWith('#') ||
+        trimmed.startsWith('data:') ||
+        trimmed.startsWith('blob:') ||
+        trimmed.startsWith('javascript:') ||
+        trimmed.startsWith('mailto:')) {
+      return null;
+    }
+    final resolved = origin.resolve(from).resolve(trimmed);
+    if (resolved.scheme != origin.scheme ||
+        resolved.host.toLowerCase() != origin.host.toLowerCase()) {
+      return null;
+    }
+    var path = resolved.path;
+    if (path.startsWith('/')) path = path.substring(1);
+    if (path.isEmpty || path.endsWith('/')) {
+      path = path.isEmpty ? 'index.html' : '${path}index.html';
+    }
+    if (path.endsWith('.map')) return null;
+    if (!_isBundledPath(path)) return null;
+    return path;
+  }
+
+  static Iterable<String> _assetPathsInJson(String text) sync* {
+    Object? json;
+    try {
+      json = jsonDecode(text);
+    } on FormatException {
+      return;
+    }
+    Iterable<String> walk(Object? node) sync* {
+      if (node is String) {
+        final path = node.startsWith('/') ? node.substring(1) : node;
+        if (_isBundledPath(path)) {
+          yield path;
+          if (!path.startsWith('assets/')) yield 'assets/$path';
+        }
+      } else if (node is List) {
+        for (final item in node) {
+          yield* walk(item);
+        }
+      } else if (node is Map) {
+        for (final value in node.values) {
+          yield* walk(value);
+        }
+        for (final key in node.keys) {
+          if (key is String) yield* walk(key);
+        }
+      }
+    }
+
+    yield* walk(json);
+  }
+
+  static bool _isBundledPath(String path) {
+    if (path.contains('\\') || path.contains('\u0000')) return false;
+    if (path
+        .split('/')
+        .any(
+          (s) => s.isEmpty || s == '.' || s == '..' || s.startsWith('.'),
+        )) {
+      return false;
+    }
+    return _assetExts.contains(p.url.extension(path).toLowerCase());
+  }
+
+  static const _textExts = {'.html', '.htm', '.js', '.mjs', '.css', '.json'};
+
+  static const _assetExts = {
+    '.html',
+    '.htm',
+    '.js',
+    '.mjs',
+    '.css',
+    '.json',
+    '.wasm',
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.gif',
+    '.webp',
+    '.avif',
+    '.svg',
+    '.ico',
+    '.ttf',
+    '.otf',
+    '.woff',
+    '.woff2',
+    '.txt',
+    '.xml',
+    '.webmanifest',
+    '.bin',
+    '.mp3',
+    '.wav',
+    '.ogg',
+    '.mp4',
+    '.webm',
+  };
+
+  static const _liveSeeds = [
+    'index.html',
+    'flutter.js',
+    'flutter_bootstrap.js',
+    'flutter_service_worker.js',
+    'main.dart.js',
+    'main.dart.wasm',
+    'main.dart.mjs',
+    'version.json',
+    'manifest.json',
+    'favicon.png',
+    'favicon.ico',
+    'assets/AssetManifest.bin',
+    'assets/AssetManifest.bin.json',
+    'assets/AssetManifest.json',
+    'assets/FontManifest.json',
+    'assets/NOTICES',
+    'canvaskit/canvaskit.js',
+    'canvaskit/canvaskit.wasm',
+    'canvaskit/chromium/canvaskit.js',
+    'canvaskit/chromium/canvaskit.wasm',
+    'canvaskit/skwasm.js',
+    'canvaskit/skwasm.wasm',
+  ];
+
+  static final _refPattern = RegExp(
+    r'''(?:src|href)\s*=\s*["']([^"']+)["']'''
+    r'''|url\(\s*["']?([^"'\)\s]+)["']?\s*\)'''
+    r"""|["']([A-Za-z0-9_./@-]+\.[A-Za-z0-9]{1,8})["']""",
+  );
 }
 
 class _DigestSink implements Sink<Digest> {

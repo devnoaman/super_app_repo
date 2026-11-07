@@ -39,8 +39,7 @@ abstract class SuperAppAuthProvider {
 ///
 /// ```dart
 /// SuperAppAuth.provider = MyIdpAuthProvider();
-/// // on sign-out / account switch:
-/// SuperAppAuth.clearTokens();
+/// await SuperAppHost.signOut(user.id); // on sign-out / account switch
 /// ```
 ///
 /// Open mini apps are told about user changes (`SessionChangedEvent`)
@@ -57,7 +56,8 @@ abstract final class SuperAppAuth {
 
   static final Map<String, AccessToken> _tokens = {};
 
-  /// Drops cached tokens, for one user or all. Call on sign-out.
+  /// Drops cached tokens, for one user or all. [SuperAppHost.signOut]
+  /// already does this.
   static void clearTokens({String? userId}) {
     if (userId == null) {
       _tokens.clear();

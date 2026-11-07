@@ -95,6 +95,107 @@ extension ShellOperations on ShellService {
   Future<AccessToken> getAccessToken({List<String> scopes = const []}) =>
       invoke(Capabilities.getAccessToken, AuthRequest(scopes: scopes));
 
+  /// Asks the host to fire a notification or alarm at [at]. Tap opens
+  /// [route] inside this mini app, or [url] (https meeting link). Needs
+  /// the `alarm` permission.
+  Future<ScheduledAlarm> scheduleAlarm({
+    required DateTime at,
+    required String title,
+    String? body,
+    AlarmStyle style = AlarmStyle.notification,
+    String? id,
+    String? route,
+    String? url,
+  }) => invoke(
+    Capabilities.scheduleAlarm,
+    ScheduleAlarmRequest(
+      at: at,
+      title: title,
+      body: body,
+      style: style,
+      id: id,
+      route: route,
+      url: url,
+    ),
+  );
+
+  Future<bool> cancelAlarm(String id) => invoke(Capabilities.cancelAlarm, id);
+
+  /// Pending alarms of this mini app, soonest first.
+  Future<List<ScheduledAlarm>> listAlarms() =>
+      invoke(Capabilities.listAlarms, null);
+
+  /// Call while a live WebRTC session is up so the host does not expire
+  /// or pause this WebView. Needs the `microphone` permission. Call
+  /// `false` when the call ends — that also ends the system call UI.
+  Future<void> setCallActive(bool active) =>
+      invoke(Capabilities.setCallActive, active);
+
+  /// Rings the lock screen (CallKit / ConnectionService) for an incoming
+  /// call this mini app learned about while it is open (WebSocket). Needs
+  /// `microphone`. Background ringing is a PushKit / FCM payload; the host
+  /// reports that natively.
+  Future<void> reportIncomingCall({
+    required String callId,
+    required String callerName,
+    String? handle,
+    bool hasVideo = false,
+    String? route,
+    Map<String, Object?> payload = const {},
+  }) => invoke(
+    Capabilities.reportIncomingCall,
+    IncomingCallRequest(
+      callId: callId,
+      callerName: callerName,
+      handle: handle,
+      hasVideo: hasVideo,
+      route: route,
+      payload: payload,
+    ),
+  );
+
+  /// Shows an outgoing system call while WebRTC connects.
+  Future<void> reportOutgoingCall({
+    required String callId,
+    required String callerName,
+    String? handle,
+    bool hasVideo = false,
+    String? route,
+    Map<String, Object?> payload = const {},
+  }) => invoke(
+    Capabilities.reportOutgoingCall,
+    IncomingCallRequest(
+      callId: callId,
+      callerName: callerName,
+      handle: handle,
+      hasVideo: hasVideo,
+      route: route,
+      payload: payload,
+      outgoing: true,
+    ),
+  );
+
+  Future<void> endCall(String callId) => invoke(Capabilities.endCall, callId);
+
+  Future<void> updateCall(
+    String callId, {
+    bool? muted,
+    bool? held,
+    bool? connected,
+  }) => invoke(
+    Capabilities.updateCall,
+    CallUpdate(callId: callId, muted: muted, held: held, connected: connected),
+  );
+
+  /// The call that opened this mini app from the lock screen, or null.
+  Future<CallInfo?> takePendingCall() =>
+      invoke(Capabilities.takePendingCall, null);
+
+  /// Answer / decline / end / mute from the OS call UI.
+  Stream<CallActionEvent> get callActions => events
+      .where((e) => e is CallActionEvent)
+      .map((e) => e as CallActionEvent);
+
   /// The shell's user changed: the new user id, or null when signed out.
   Stream<String?> get sessionChanges => events
       .where((e) => e is SessionChangedEvent)

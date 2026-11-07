@@ -24,7 +24,7 @@ class DraftLimits {
 ///
 /// ```dart
 /// SuperAppDrafts.storage = MyEncryptedDraftStorage(); // optional
-/// await SuperAppDrafts.storage.clear(userId: user.id); // on logout
+/// await SuperAppHost.signOut(user.id); // on logout
 /// await SuperAppDrafts.storage.clear(miniAppId: app.id); // app removed
 /// ```
 abstract final class SuperAppDrafts {

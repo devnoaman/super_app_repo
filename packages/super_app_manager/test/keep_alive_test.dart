@@ -29,7 +29,10 @@ void main() {
     SuperAppKeepAlive.duration = const Duration(minutes: 3);
     SuperAppKeepAlive.maxEntries = 3;
   });
-  tearDown(() => SuperAppKeepAlive.clear());
+  tearDown(() async {
+    SuperAppCallSession.clear();
+    await SuperAppKeepAlive.clear();
+  });
 
   test('reopening the same mini app for the same user reuses it once', () {
     final app = _app('events');
@@ -78,6 +81,27 @@ void main() {
     expect(SuperAppKeepAlive.isParked('b'), isTrue);
     await SuperAppKeepAlive.clear();
     expect(SuperAppKeepAlive.isParked('b'), isFalse);
+  });
+
+  test('a live call is not expired', () async {
+    SuperAppKeepAlive.duration = const Duration(milliseconds: 20);
+    SuperAppCallSession.setActive('events', true);
+    KeepAliveRegistry.park(_parked(_app('events')));
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(SuperAppKeepAlive.isParked('events'), isTrue);
+
+    SuperAppCallSession.setActive('events', false);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(SuperAppKeepAlive.isParked('events'), isFalse);
+  });
+
+  test('a live call is not dropped when over maxEntries', () {
+    SuperAppKeepAlive.maxEntries = 1;
+    SuperAppCallSession.setActive('events', true);
+    KeepAliveRegistry.park(_parked(_app('events')));
+    KeepAliveRegistry.park(_parked(_app('shop')));
+    expect(SuperAppKeepAlive.isParked('events'), isTrue);
+    expect(SuperAppKeepAlive.isParked('shop'), isFalse);
   });
 
   test('a parked mini app gets no UI context', () {

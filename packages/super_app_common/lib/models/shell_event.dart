@@ -1,3 +1,4 @@
+import '../capabilities/calls.dart';
 import '../capabilities/outbox.dart';
 
 /// Base class for all events coming from the native shell.
@@ -67,6 +68,24 @@ class SessionChangedEvent extends ShellEvent {
 class VisibilityChangedEvent extends ShellEvent {
   final bool visible;
   VisibilityChangedEvent(this.visible);
+}
+
+/// CallKit / ConnectionService (or the mini app) changed a call.
+class CallActionEvent extends ShellEvent {
+  const CallActionEvent(this.action, this.call);
+  final CallAction action;
+  final CallInfo call;
+
+  Map<String, Object?> toJson() => {'action': action.name, ...call.toJson()};
+
+  factory CallActionEvent.fromJson(Object? json) {
+    final map = Map<String, Object?>.from(json as Map);
+    return CallActionEvent(
+      CallAction.values.asNameMap()[map['action'] as String?] ??
+          CallAction.incoming,
+      CallInfo.fromJson(map),
+    );
+  }
 }
 
 /// Event for when a non-fatal error occurs in the bridge.

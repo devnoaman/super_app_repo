@@ -25,6 +25,11 @@ class EventsHandler {
   /// JS function the mini app registers; the host calls it with `false`
   /// when the mini app is closed but kept running, and `true` when reopened.
   static const String onVisibilityChanged = "onVisibilityChanged";
+
+  /// JS function the mini app registers; the host calls it with a
+  /// `CallActionEvent` JSON string when CallKit / ConnectionService
+  /// answers, declines, or ends a call for this mini app.
+  static const String onCallAction = "onCallAction";
   static const String verifyApiKey = "verifyApiKey";
 
   /// Single entry point for every capability (see `Capabilities`).

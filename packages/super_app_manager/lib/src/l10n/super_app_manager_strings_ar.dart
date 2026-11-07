@@ -20,8 +20,7 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   @override
   String get reportSentTitle => 'تم إرسال البلاغ';
   @override
-  String get reportSentMessage =>
-      'تم إرسال البلاغ بنجاح.\nسنتحقق من المشكلة في أقرب وقت ممكن.';
+  String get reportSentMessage => 'شكراً. سنراجع البلاغ.';
   @override
   String get reportFailed => 'تعذّر إرسال البلاغ. حاول مرة أخرى.';
 
@@ -34,6 +33,38 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   @override
   String get requiredPermissions => 'الأذونات المطلوبة';
   @override
+  String get thisAppCan => 'يمكن لهذا التطبيق';
+  @override
+  String permissionLabel(String permission) => switch (permission) {
+    'camera' => 'الكاميرا',
+    'scan' => 'الماسح',
+    'location' => 'الموقع',
+    'fileSave' => 'حفظ الملفات',
+    'share' => 'المشاركة',
+    'uri' => 'الروابط',
+    'drafts' => 'المسودات',
+    'outbox' => 'صندوق الإرسال',
+    'auth' => 'تسجيل الدخول',
+    'alarm' => 'التذكيرات',
+    'microphone' => 'الميكروفون',
+    _ => permission,
+  };
+  @override
+  String permissionDetail(String permission) => switch (permission) {
+    'camera' => 'التقاط الصور',
+    'scan' => 'قراءة رموز QR',
+    'location' => 'استخدام موقعك',
+    'fileSave' => 'حفظ الملفات التي تنزّلها',
+    'share' => 'إرسال المحتوى إلى تطبيقات أخرى',
+    'uri' => 'فتح مواقع وتطبيقات أخرى',
+    'drafts' => 'حفظ العمل غير المكتمل',
+    'outbox' => 'الإرسال لاحقاً عند غياب الشبكة',
+    'auth' => 'استخدام حسابك في التطبيق الرئيسي',
+    'alarm' => 'جدولة التنبيهات',
+    'microphone' => 'استخدام الميكروفون للمكالمات',
+    _ => '',
+  };
+  @override
   String get gotIt => 'حسناً';
   @override
   String get version => 'الإصدار';
@@ -43,6 +74,16 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   String get verifying => 'جارٍ التحقق...';
   @override
   String loadError(String error) => 'خطأ: $error';
+  @override
+  String get addToHomeScreen => 'إضافة إلى الشاشة الرئيسية';
+  @override
+  String get addToHomeScreenIosHint =>
+      'تمت الإضافة. اضغط مطولاً على أيقونة التطبيق في الشاشة الرئيسية لفتحه.';
+  @override
+  String get addToHomeScreenPinned => 'تمت الإضافة إلى الشاشة الرئيسية';
+  @override
+  String get addToHomeScreenUnsupported =>
+      'هذا الجهاز لا يدعم تثبيت اختصارات الشاشة الرئيسية.';
 
   @override
   String externalLinkTitle(String appName) => 'مغادرة $appName';
@@ -52,13 +93,17 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   @override
   String get proceed => 'متابعة';
   @override
+  String get open => 'فتح';
+  @override
   String couldNotOpenLink(String target) => 'تعذّر فتح $target';
 
   @override
-  String authConsentTitle(String appName) => '$appName يريد تسجيل دخولك';
+  String authConsentTitle(String appName) => 'تسجيل الدخول إلى $appName';
   @override
   String get authConsentMessage =>
-      'سيتمكّن من الاطلاع على ما يلي، ويمكنك إلغاء ذلك من الإعدادات.';
+      'يستخدم حسابك في التطبيق الرئيسي. يمكنك إيقاف ذلك لاحقاً من الإعدادات.';
+  @override
+  String get dontAllow => 'عدم السماح';
   @override
   String get authScopeIdentity => 'معرّف حسابك';
   @override
@@ -70,6 +115,10 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   };
   @override
   String get allow => 'سماح';
+  @override
+  String permissionConsentTitle(String appName) => 'السماح لـ $appName؟';
+  @override
+  String get permissionConsentMessage => 'يمكنك إيقاف هذا لاحقاً من الإعدادات.';
 
   @override
   String get failedNetworkTitle => 'تعذّر الاتصال بالشبكة';
@@ -82,20 +131,15 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   @override
   String get failedUnknownTitle => 'فشل تحميل التطبيق';
   @override
-  String get failedNetworkMessage =>
-      'تعذّر الوصول إلى التطبيق\nتحقق من اتصالك بالإنترنت وأعد المحاولة';
+  String get failedNetworkMessage => 'تحقق من الاتصال ثم أعد المحاولة.';
   @override
-  String get failedTimeoutMessage =>
-      'استغرق التحميل وقتاً أطول من المتوقع\nيرجى المحاولة مرة أخرى';
+  String get failedTimeoutMessage => 'استغرق التطبيق وقتاً أطول من المتوقع.';
   @override
-  String get failedServerMessage =>
-      'واجه الخادم مشكلة أثناء المعالجة\nنعمل على إصلاحها في أقرب وقت';
+  String get failedServerMessage => 'حدثت مشكلة في خادم التطبيق.';
   @override
-  String get failedNotFoundMessage =>
-      'لم يتم العثور على هذا التطبيق\nربما تم نقله أو حذفه';
+  String get failedNotFoundMessage => 'هذا التطبيق غير موجود أو نُقل.';
   @override
-  String get failedUnknownMessage =>
-      'حدث خطأ غير متوقع أثناء تحميل التطبيق\nيرجى المحاولة مرة أخرى';
+  String get failedUnknownMessage => 'تعذّر تحميل التطبيق.';
   @override
   String get failedNetworkHint =>
       'تأكد من اتصالك بالإنترنت أو جرب الاتصال بشبكة مختلفة';
@@ -143,15 +187,14 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   String get diagErrorCause => 'سبب الخطأ';
 
   @override
-  String get unauthorizedApiKeyTitle => 'مفتاح غير صالح';
+  String get unauthorizedApiKeyTitle => 'لا يمكن فتح هذا التطبيق';
   @override
-  String get unauthorizedVersionTitle => 'غير مصرح بالوصول';
+  String get unauthorizedVersionTitle => 'يلزم تحديث';
   @override
   String get unauthorizedApiKeyMessage =>
-      'لا يمكن تشغيل هذا التطبيق حالياً\nبسبب مشكلة في مصادقة المفتاح';
+      'مفتاحه غير صالح. اطلب من الناشر إصداراً محدّثاً.';
   @override
-  String get unauthorizedVersionMessage =>
-      'لا يمكن تشغيل هذا التطبيق حالياً\nبسبب عدم التحقق من الإصدار';
+  String get unauthorizedVersionMessage => 'هذا الإصدار قديم ولا يعمل هنا.';
   @override
   String get unauthorizedApiKeyBadge => 'خطأ مفتاح';
   @override
@@ -171,6 +214,9 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   String get requiredVersion => 'الإصدار المطلوب';
   @override
   String get updateAppHint => 'يرجى تحديث التطبيق للوصول إلى هذه الخدمة';
+  @override
+  String versionNeeds(String current, String required) =>
+      'إصدار التطبيق $current. المطلوب $required.';
 
   @override
   String get loadingStepIdentity => 'جارٍ التحقق من الهوية';
@@ -190,7 +236,7 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   @override
   String get saveFile => 'حفظ الملف';
   @override
-  String get saveFileSubtitle => 'راجع تفاصيل الملف واختر مكان الحفظ';
+  String get saveFileSubtitle => 'اختر اسماً ثم احفظه على هذا الجهاز.';
   @override
   String get incomingFile => 'وارد';
   @override

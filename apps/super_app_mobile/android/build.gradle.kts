@@ -1,3 +1,7 @@
+findProject(":super_app_manager")?.let { manager ->
+    apply(from = File(manager.projectDir, "host_desugaring.gradle"))
+}
+
 allprojects {
     repositories {
         google()

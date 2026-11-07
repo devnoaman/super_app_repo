@@ -86,6 +86,13 @@ class _MiniAppState extends State<MiniApp> {
         settings: settings,
         builder: (_) => const SettingsScreen(),
       ),
+      '/profile' => MaterialPageRoute(
+        settings: settings,
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Profile')),
+          body: const Center(child: Text('Opened from alarm')),
+        ),
+      ),
       _ => null,
     };
   }
@@ -398,7 +405,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       textStyle: const TextStyle(fontSize: 16),
                     ),
                   ),
-                  Text('ok5'),
+                  Text('ok11'),
                   ElevatedButton.icon(
                     icon: const Icon(Icons.link),
                     label: const Text('launch uri'),
@@ -452,6 +459,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text(_message, textAlign: TextAlign.center),
               const SizedBox(height: 30),
               const _SignInCard(),
+              const SizedBox(height: 16),
+              const _AlarmCard(),
               const SizedBox(height: 16),
               const _FeedbackDraftCard(),
               const SizedBox(height: 16),
@@ -585,9 +594,111 @@ class _SignInCardState extends State<_SignInCard> {
   }
 }
 
-/// A text field whose content survives closing the mini app: autosaved as
-/// a host draft while typing, then sent through the host's outbox so it
-/// goes out even if the device is offline right now.
+/// Demo: ask the host to fire a notification in 30s, then open `/profile`
+/// or a meeting URL.
+class _AlarmCard extends StatefulWidget {
+  const _AlarmCard();
+
+  @override
+  State<_AlarmCard> createState() => _AlarmCardState();
+}
+
+class _AlarmCardState extends State<_AlarmCard> {
+  final _shell = ShellService.instance;
+  String _status = 'No alarm scheduled';
+  List<ScheduledAlarm> _alarms = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final items = await _shell.listAlarms();
+      if (mounted) setState(() => _alarms = items);
+    } on ShellException catch (e) {
+      if (mounted) setState(() => _status = 'Alarms unavailable: ${e.code}');
+    }
+  }
+
+  Future<void> _schedule({
+    String? route,
+    String? url,
+    required String title,
+  }) async {
+    try {
+      final alarm = await _shell.scheduleAlarm(
+        at: DateTime.now().add(const Duration(seconds: 30)),
+        title: title,
+        body: 'From the camera mini app',
+        route: route,
+        url: url,
+      );
+      if (mounted) {
+        setState(
+          () => _status = 'Scheduled ${alarm.id} for ${alarm.at.toLocal()}',
+        );
+      }
+    } on ShellException catch (e) {
+      if (mounted) setState(() => _status = '${e.code}: ${e.message}');
+    }
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Alarms', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: () =>
+                      _schedule(route: '/profile', title: 'Open profile'),
+                  child: const Text('In 30s: profile'),
+                ),
+                FilledButton.tonal(
+                  onPressed: () => _schedule(
+                    url: 'https://meet.google.com/lookup/demo',
+                    title: 'Join meeting',
+                  ),
+                  child: const Text('In 30s: meeting link'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(_status),
+            for (final alarm in _alarms)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(alarm.title),
+                subtitle: Text(
+                  alarm.url ?? alarm.route ?? alarm.at.toIso8601String(),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () async {
+                    await _shell.cancelAlarm(alarm.id);
+                    await _refresh();
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _FeedbackDraftCard extends StatefulWidget {
   const _FeedbackDraftCard();
 

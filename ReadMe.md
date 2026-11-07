@@ -43,6 +43,7 @@ The repository functionality is distributed across three core packages in the `p
   - `CapabilityRegistry` + `CapabilityHandler`s: The native implementation of every capability (`PickImageHandler`, `ShareHandler`, ...), used by both the host WebView and standalone mini apps.
   - `ShellContext`: Gives handlers a `BuildContext` (host or standalone navigator).
   - `MiniAppHostScreen`: The UI widget that hosts a Web Mini App inside the Super App.
+  - `SuperAppHost.signOut(userId)`: one call on logout — parked WebViews, tokens, consent, drafts, outbox, alarms.
   - **Native Plugin Management**: This package aggregates dependencies like `image_picker`, `mobile_scanner`, `geolocator`.
 - **Usage**:
   - **In Super App**: Used to provide the environment for Mini Apps.
@@ -166,7 +167,7 @@ final shellServiceProvider = Provider<ShellService>((_) => ShellService.instance
 
 In tests, swap it with `ShellService.instance = FakeShell();`.
 
-The mini app must declare each capability's permission (`camera`, `scan`, `location`, `fileSave`, `share`, `uri`, `drafts`, `outbox`, `auth`) in its `MiniAppEntity.requiredPermissions`, otherwise the host answers `permissionDenied`.
+The mini app must declare each capability's permission (`camera`, `scan`, `location`, `fileSave`, `share`, `uri`, `drafts`, `outbox`, `auth`, `alarm`, `microphone`) in its `MiniAppEntity.requiredPermissions`, otherwise the host answers `permissionDenied`. Device capabilities also ask the user the first time (`SuperAppPermissions.consent`); `auth` has its own consent sheet. `required_version` is enforced against the catalog `version` — an older listing is blocked with `UnauthorizedReason.version`.
 
 The old `requestCamera()` / `events` style still works but is deprecated.
 
@@ -184,11 +185,43 @@ Add permission descriptions:
 <string>We need photo library access for...</string>
 <key>NSLocationWhenInUseUsageDescription</key>
 <string>We need location access for...</string>
+<key>NSMicrophoneUsageDescription</key>
+<string>We need the microphone for calls in mini apps</string>
 ```
+In `ios/Podfile` `post_install`, enable `permission_handler` macros for camera and microphone (`PERMISSION_CAMERA=1`, `PERMISSION_MICROPHONE=1`). Without them, OS prompts for WebRTC never succeed.
+
+For incoming VoIP: add `UIBackgroundModes` `voip`, `audio`, and `remote-notification`; add an entitlements file with `aps-environment` (`development` for Debug, `production` for Release); enable the Push Notifications capability. Call `SuperAppCalls.start()` in `main()`. Upload `SuperAppCalls.voipToken` to the gateway that sends PushKit / FCM. Android 14+ also needs the user to allow full-screen intents for lock-screen incoming.
+
 *Note: Run `pod install` in `ios/` after adding dependencies.*
 
 **Android (`android/app/src/main/AndroidManifest.xml`)**:
 Ensure permissions are merged or added if necessary (usually handled by plugins automatically).
+
+**Android Gradle (required for every app that depends on `super_app_manager`)** — Super App hosts and standalone mini apps.
+
+Alarms use `flutter_local_notifications`, which tells AGP that the **application** module (`:app`) must enable core library desugaring. Enabling it only on this plugin is not enough; applying it too late (after `:app` is evaluated) breaks `packageRelease`.
+
+Apply the plugin's script from the **project** `android/build.gradle.kts` (not `android/app/build.gradle.kts`), at the top, before other `subprojects` blocks:
+
+```kotlin
+findProject(":super_app_manager")?.let { manager ->
+    apply(from = File(manager.projectDir, "host_desugaring.gradle"))
+}
+```
+
+Groovy `android/build.gradle`:
+
+```groovy
+def superAppManager = findProject(":super_app_manager")
+if (superAppManager != null) {
+    apply from: new File(superAppManager.projectDir, "host_desugaring.gradle")
+}
+```
+
+The script turns on `coreLibraryDesugaring`, Multidex, and `desugar_jdk_libs` when `com.android.application` is applied. Do not copy those flags into `:app` yourself.
+
+If you skip this, `flutter build apk` fails with:
+`Dependency ':flutter_local_notifications' requires core library desugaring to be enabled for :app.`
 
 ---
 
@@ -306,6 +339,85 @@ Notes:
 - **Tests:** dispatch through a registry built with only your handler, e.g. `CapabilityRegistry([const LoyaltyPointsHandler()]).dispatch({'op': 'acme.loyaltyPoints', 'payload': 'u1'}, const ShellContext())` (see `capability_registry_test.dart`).
 - **Moving it into the packages later** (other super apps want it too): move the definition into `Capabilities` and the handler into `defaultCapabilityHandlers()`, keeping the same `name` and `permission` so existing mini apps keep working.
 
+## ⏰ Alarms
+
+Mini apps with the `alarm` permission ask the **host** to fire a notification (or a full-screen alarm on Android) at a time. The mini app never talks to the OS.
+
+```dart
+await shell.scheduleAlarm(
+  at: DateTime.now().add(const Duration(minutes: 10)),
+  title: 'Stand-up',
+  route: '/meeting/42', // or url: 'https://meet.google.com/...', not both
+);
+```
+
+Tap opens that mini app at `route`, or launches `url` (https meeting links are allowed). `javascript:` and other schemes are rejected. Call `SuperAppAlarms.start()` in the host's `main` (next to `SuperAppOutbox.start()`). On iOS, `AlarmStyle.alarm` is a time-sensitive notification (true clock-style ringing needs Apple's Critical Alerts entitlement). Logout cancels that user's alarms via `SuperAppHost.signOut`. Incoming **calls** are a different path (`SuperAppCalls` / CallKit), not alarms.
+
+## 📞 Voice and video calls (WebRTC)
+
+A VoIP mini app is a normal catalog entry that runs **WebRTC in the WebView while it is open**. Declare `microphone` (and `camera` for video). The host:
+
+- forwards `getUserMedia` (`onPermissionRequest`) after catalog allow-list, user consent, and the OS prompt
+- enables inline media playback
+- keeps that WebView alive during a call when the mini app calls `shell.setCallActive(true)` (and `false` when it ends)
+
+```dart
+await shell.setCallActive(true);
+// WebRTC getUserMedia / peer connection on this origin
+await shell.setCallActive(false);
+```
+
+Needs https (or localhost). Iframes cannot capture. Closing the Super App still drops the call.
+
+### Incoming lock-screen ringing
+
+The OS call UI is **host-native**. A WebView cannot ring the lock screen.
+
+- **iOS:** PushKit VoIP push → CallKit immediately (Apple kills apps that delay). Token is `SuperAppCalls.voipToken` / `voipTokenChanges`.
+- **Android:** high-priority FCM data message → full-screen incoming UI + Telecom `ConnectionService`. From a native `FirebaseMessagingService` (Flutter may be dead): `IncomingCallNotifier.show(this, message.data)`. Once Dart is up: `SuperAppCalls.handlePush(data)`.
+
+Push payload (flat keys, keep it small — PushKit is ~5 KB):
+
+```json
+{
+  "miniAppId": "Dummy Mini App",
+  "callId": "uuid-from-signaling",
+  "callerName": "Amina",
+  "handle": "+9647…",
+  "hasVideo": "true",
+  "route": "/call",
+  "payload": "{\"room\":\"r1\"}"
+}
+```
+
+Answer opens that mini app (`route` if set). The mini app reads the join data with `shell.takePendingCall()` and `shell.callActions`, then WebRTC + `setCallActive(true)`. Decline does not open it.
+
+Foreground signaling (mini app already open) rings the same OS UI:
+
+```dart
+await shell.reportIncomingCall(
+  callId: id,
+  callerName: 'Amina',
+  hasVideo: true,
+  route: '/call',
+  payload: {'room': 'r1'},
+);
+```
+
+Host `main()`: `await SuperAppCalls.start(localizedName: 'Super App');` next to `SuperAppAlarms.start()`. Listen to `SuperAppCalls.actions` (Dummy Super App opens the mini app on `answered`). Logout ends native calls via `SuperAppHost.signOut`.
+
+Hosts must enable **Push Notifications** (already in Dummy Super App entitlements) and create a **VoIP Services** certificate. `UIBackgroundModes` includes `voip` and `audio` because PushKit is registered. A production APNs environment is `aps-environment = production` (Release entitlements). PushKit does not run in the iOS Simulator; `reportIncomingCall` still rings CallKit there.
+
+## 🏠 Home Screen shortcuts
+
+The **host** pins a mini app to the phone Home Screen. Mini apps do not talk to the launcher (there is no `addToHomeScreen` capability in v1). From the mini app info sheet, **Add to Home Screen**:
+
+- **Android 8+:** the system pin dialog. The icon is the mini app logo, or a letter avatar in `primaryColor`.
+- **iOS:** Apple has no API for a separate Home Screen icon. The plugin adds a Home Screen quick action (long-press the Super App icon, up to four). Tapping it opens `superapp://s/<id>`.
+- **macOS:** unsupported (no Home Screen). Native pin code lives in `super_app_manager` as a Flutter plugin (`android/` `ios/` `macos/`), not in the host app.
+
+The shortcut opens `superapp://s/<miniAppId>` (`MiniAppDeepLink.shortcutHost`, never a mini-app route — those use host `m`). A cold start skips Super App Home and shows `LoadingMiniAppScreen` (logo and color), then `MiniAppHostScreen` full screen. Close / system back returns to Super App Home. Call `SuperAppShortcuts.start()` in the host's `main` (next to `SuperAppAlarms.start()`).
+
 ## 📝 Drafts
 
 Mini apps keep unfinished work (forms, messages, carts) in the **host**, not in WebView storage — which is shared by every mini app on the same origin, can be evicted by iOS, and differs between web and standalone runs.
@@ -336,9 +448,10 @@ final everything = await ShellService.instance.listAllDrafts(); // every service
 SuperAppDrafts.storage = MyEncryptedDraftStorage();   // implement DraftStorage
 SuperAppDrafts.limits = const DraftLimits(maxDraftBytes: 256 * 1024, maxDraftsPerMiniApp: 100);
 
-await SuperAppDrafts.storage.clear(userId: user.id);     // on logout
 await SuperAppDrafts.storage.clear(miniAppId: app.id);   // when a mini app is removed
 ```
+
+Logout is `SuperAppHost.signOut` (see [Sign-out](#sign-out)).
 
 Defaults: 512 KB per draft, 200 drafts per user per mini app, 128-char `service` / `id`. Violations reach the mini app as `ShellException(failed)`.
 
@@ -419,8 +532,9 @@ await shell.flushOutbox();                     // retry now, ignoring backoff
 SuperAppOutbox.start();   // in main(): replays what's left from the last run
 SuperAppOutbox.allowUrl = (app, url) =>
     SuperAppOutbox.sameHostAsMiniApp(app, url) || url.host == 'api.example.com';
-await SuperAppOutbox.storage.clear(userId: user.id);   // on logout
 ```
+
+Logout is `SuperAppHost.signOut` (see [Sign-out](#sign-out)).
 
 By default a mini app may only queue requests to its own host and subdomains. Requests are stored in SQLite (`super_app_outbox.db`) including headers — implement `OutboxStorage` to encrypt them. Limits (`OutboxLimits`): 1 MB body, 500 pending per user per mini app. Requests go out while the app is running; there's no background task scheduling.
 
@@ -455,11 +569,40 @@ SuperAppAuth.provider = MyIdpAuthProvider();   // implements SuperAppAuthProvide
 ```
 
 - `SuperAppAuthProvider.authorize(grant)` / `accessToken(grant)` get credentials for `grant.miniApp`, `grant.userId` and `grant.scopes` from your identity provider, using the host's own session. Typically that's an authorization code for the mini app's OAuth client, and OAuth token exchange (RFC 8693) for an access token whose audience is the mini app's API. The demo host uses `DemoAuthProvider`, which issues random strings that no backend accepts.
-- Consent is remembered per user, mini app and scope in `SuperAppAuth.consent` (SQLite by default). Revoke it from your settings with `SuperAppAuth.consent.revoke(userId, miniAppId: id)`. Replace the sheet with `SuperAppManagerUi(authConsent: ...)`, and label custom scopes by overriding `authScopeLabel` in `SuperAppManagerStrings`.
+- Consent is remembered per user, mini app and scope in `SuperAppAuth.consent` (SQLite by default). Revoke it from your settings with `SuperAppAuth.consent.revoke(userId, miniAppId: id)`. Replace the sheet with `SuperAppManagerUi(authConsent: ...)`, and label custom scopes by overriding `authScopeLabel` in `SuperAppManagerStrings`. Device capabilities (`camera`, `scan`, `location`, `fileSave`, `share`, `uri`, `alarm`, `microphone`) use `SuperAppPermissions.consent` the same way (`permissionConsent:` to replace the sheet).
 - Access tokens are cached until a minute before they expire (`SuperAppAuth.refreshMargin`). Codes are never cached.
-- When `config.userId` changes (sign-out sets it to `''`, or another account signs in), open mini apps get `SessionChangedEvent` and the previous user's tokens are dropped. Also call `SuperAppAuth.clearTokens()` on sign-out.
 
 `AppConfig.exchangeToken` is deprecated. It's the user's full session token, sent to every mini app. It still works so existing mini apps keep running, but new mini apps should use `authorize` / `getAccessToken`.
+
+---
+
+## 🚪 Sign-out
+
+<a id="sign-out"></a>
+
+When the Super App user signs out or switches accounts, call this **once**, then update `AppConfig.userId`:
+
+```dart
+await SuperAppHost.signOut(user.id);
+config = config.copyWith(userId: ''); // or the next account
+```
+
+That drops, for that user only:
+
+- parked WebViews (`SuperAppKeepAlive`) and live-call holds
+- cached SSO tokens
+- auth consent and device-capability consent
+- drafts and outbox items
+- scheduled alarms (OS notifications are cancelled, not just the rows)
+
+Open mini apps then get `SessionChangedEvent`. The demo host does this in `AppConfigNotifier.setUser`.
+
+Revoke **one mini app** from Settings without signing the user out:
+
+```dart
+await SuperAppAuth.consent.revoke(userId, miniAppId: id);
+await SuperAppPermissions.consent.revoke(userId, miniAppId: id);
+```
 
 ---
 
@@ -505,7 +648,7 @@ SuperAppHost.deepLinkHosts = {'acmebank.com'};      // optional verified https l
 
 The same scheme is set natively:
 - iOS: `DEEP_LINK_SCHEME` in `ios/Flutter/Debug.xcconfig` and `Release.xcconfig`, used by `CFBundleURLTypes` in `Info.plist`.
-- Android: `manifestPlaceholders["deepLinkScheme"]` in `android/app/build.gradle.kts`, used by the intent filter (`host="m"`) in `AndroidManifest.xml`.
+- Android: `manifestPlaceholders["deepLinkScheme"]` in `android/app/build.gradle.kts`, used by the intent filters (`host="m"` for mini-app routes, `host="s"` for Home Screen shortcuts) in `AndroidManifest.xml`.
 
 For links shared publicly (SMS, email, web), prefer `https://<your domain>/m/<id>/...` as Universal Links (`apple-app-site-association`) and verified App Links (`assetlinks.json`). The domain proves which app owns the link, so it can't collide.
 
@@ -523,7 +666,7 @@ SuperAppKeepAlive.maxEntries = 3;                        // default; the oldest 
 SuperAppKeepAlive.clear();                               // destroy all parked WebViews (or one: miniAppId:)
 ```
 
-A parked WebView is destroyed when its time runs out, when more than `maxEntries` are parked, on memory pressure, when its web content process crashes, or when the catalog entry changes (e.g. a new version). It's also destroyed when the signed-in user changes: `MiniAppHostScreen` does this when `config.userId` changes, and the demo's `AppConfigNotifier.setUser` calls `SuperAppKeepAlive.clear()`. Call it yourself on sign-out.
+A parked WebView is destroyed when its time runs out, when more than `maxEntries` are parked, on memory pressure, when its web content process crashes, or when the catalog entry changes (e.g. a new version). `MiniAppHostScreen` also destroys parked sessions when `config.userId` changes. Host logout uses `SuperAppHost.signOut` (see [Sign-out](#sign-out)).
 
 **Mini app side.** It gets `onVisibilityChanged(false)` when parked and `onVisibilityChanged(true)` when reopened, after a fresh `onConfigChanged`. A deep link to a parked mini app arrives as `NavigateEvent`, like when it's open; opened from the catalog, it stays where the user left it. On Android, the WebView's timers are also paused while parked.
 
@@ -584,9 +727,11 @@ SuperAppManagerUiScope(
 | `scanQr` | `shell.scanQr` | → `String?` |
 | `pickLocation` | `shell.pickLocation` | → `GeoPoint?` |
 | `miniAppInfo` | "About app" | `miniApp`, `reload` |
+| `authConsent` | first SSO for this mini app | `miniApp`, `scopes` → `bool` |
+| `permissionConsent` | first use of a device capability | `miniApp`, `permission` → `bool` |
 | `sendReport` | "Send report" on the error / unauthorized screens | `miniApp`, `kind`, `message`, `reason` |
 
-The built-in error and unauthorized screens only show "Send report" when `sendReport` is set — deliver the report to your backend and resolve `true`; `false` (or a throw) shows a "couldn't send" message instead of the success dialog.
+The built-in error and unauthorized screens always show "Send report". The default shares the diagnostic text; set `sendReport` to post it to your backend and resolve `true`. `false` (or a throw) shows a "couldn't send" message.
 
 Returning `null` / `false` from a prompt reaches the mini app as `ShellException(cancelled)`.
 

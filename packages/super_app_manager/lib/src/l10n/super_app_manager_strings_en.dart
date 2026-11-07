@@ -20,8 +20,7 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   @override
   String get reportSentTitle => 'Report sent';
   @override
-  String get reportSentMessage =>
-      "Your report was sent successfully.\nWe'll look into the issue as soon as possible.";
+  String get reportSentMessage => 'Thanks. We will look into it.';
   @override
   String get reportFailed => "Couldn't send the report. Please try again.";
 
@@ -34,6 +33,38 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   @override
   String get requiredPermissions => 'Required permissions';
   @override
+  String get thisAppCan => 'This app can';
+  @override
+  String permissionLabel(String permission) => switch (permission) {
+    'camera' => 'Camera',
+    'scan' => 'Scanner',
+    'location' => 'Location',
+    'fileSave' => 'Save files',
+    'share' => 'Share',
+    'uri' => 'Links',
+    'drafts' => 'Drafts',
+    'outbox' => 'Outbox',
+    'auth' => 'Sign in',
+    'alarm' => 'Reminders',
+    'microphone' => 'Microphone',
+    _ => permission,
+  };
+  @override
+  String permissionDetail(String permission) => switch (permission) {
+    'camera' => 'Take photos',
+    'scan' => 'Read QR codes',
+    'location' => 'Use your location',
+    'fileSave' => 'Store files you download',
+    'share' => 'Send content to other apps',
+    'uri' => 'Open websites and other apps',
+    'drafts' => 'Keep unfinished work',
+    'outbox' => 'Send later if you are offline',
+    'auth' => 'Use your Super App account',
+    'alarm' => 'Schedule alerts',
+    'microphone' => 'Use the microphone for calls',
+    _ => '',
+  };
+  @override
   String get gotIt => 'Got it';
   @override
   String get version => 'Version';
@@ -43,6 +74,16 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   String get verifying => 'Verifying...';
   @override
   String loadError(String error) => 'Error: $error';
+  @override
+  String get addToHomeScreen => 'Add to Home Screen';
+  @override
+  String get addToHomeScreenIosHint =>
+      'Added. Long-press the Super App icon on the Home Screen to open it.';
+  @override
+  String get addToHomeScreenPinned => 'Added to Home Screen';
+  @override
+  String get addToHomeScreenUnsupported =>
+      "This device can't pin Home Screen shortcuts.";
 
   @override
   String externalLinkTitle(String appName) => 'Leaving $appName';
@@ -52,14 +93,17 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   @override
   String get proceed => 'Proceed';
   @override
+  String get open => 'Open';
+  @override
   String couldNotOpenLink(String target) => 'Could not open $target';
 
   @override
-  String authConsentTitle(String appName) => '$appName wants to sign you in';
+  String authConsentTitle(String appName) => 'Sign in to $appName';
   @override
   String get authConsentMessage =>
-      'It will be able to see the following. You can revoke this in '
-      'settings.';
+      'This uses your Super App account. You can turn it off later in Settings.';
+  @override
+  String get dontAllow => "Don't Allow";
   @override
   String get authScopeIdentity => 'Your account ID';
   @override
@@ -71,6 +115,11 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   };
   @override
   String get allow => 'Allow';
+  @override
+  String permissionConsentTitle(String appName) => 'Allow $appName?';
+  @override
+  String get permissionConsentMessage =>
+      'You can turn this off later in Settings.';
 
   @override
   String get failedNetworkTitle => "Couldn't connect to the network";
@@ -83,20 +132,15 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   @override
   String get failedUnknownTitle => 'Failed to load the app';
   @override
-  String get failedNetworkMessage =>
-      "Couldn't reach the app.\nCheck your internet connection and try again.";
+  String get failedNetworkMessage => 'Check your connection, then try again.';
   @override
-  String get failedTimeoutMessage =>
-      'Loading took longer than expected.\nPlease try again.';
+  String get failedTimeoutMessage => 'The app took too long to respond.';
   @override
-  String get failedServerMessage =>
-      "The server ran into a problem.\nWe're working on fixing it.";
+  String get failedServerMessage => 'The app server had a problem.';
   @override
-  String get failedNotFoundMessage =>
-      "This app couldn't be found.\nIt may have been moved or removed.";
+  String get failedNotFoundMessage => 'This app is missing or was moved.';
   @override
-  String get failedUnknownMessage =>
-      'An unexpected error occurred while loading the app.\nPlease try again.';
+  String get failedUnknownMessage => 'The app could not be loaded.';
   @override
   String get failedNetworkHint =>
       'Check your internet connection or try a different network.';
@@ -144,15 +188,15 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   String get diagErrorCause => 'Error cause';
 
   @override
-  String get unauthorizedApiKeyTitle => 'Invalid key';
+  String get unauthorizedApiKeyTitle => "This app can't open";
   @override
-  String get unauthorizedVersionTitle => 'Access denied';
+  String get unauthorizedVersionTitle => 'Update required';
   @override
   String get unauthorizedApiKeyMessage =>
-      "This app can't run right now\nbecause its key couldn't be verified.";
+      "Its key isn't valid. Ask the publisher for an update.";
   @override
   String get unauthorizedVersionMessage =>
-      "This app can't run right now\nbecause its version couldn't be verified.";
+      'This version is too old to run here.';
   @override
   String get unauthorizedApiKeyBadge => 'Key error';
   @override
@@ -173,6 +217,9 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   String get requiredVersion => 'Required version';
   @override
   String get updateAppHint => 'Please update the app to access this service.';
+  @override
+  String versionNeeds(String current, String required) =>
+      'This app is $current. It needs $required.';
 
   @override
   String get loadingStepIdentity => 'Verifying identity';
@@ -192,8 +239,7 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   @override
   String get saveFile => 'Save file';
   @override
-  String get saveFileSubtitle =>
-      'Review the file details and choose where to save it';
+  String get saveFileSubtitle => 'Choose a name, then save it to this device.';
   @override
   String get incomingFile => 'Incoming';
   @override

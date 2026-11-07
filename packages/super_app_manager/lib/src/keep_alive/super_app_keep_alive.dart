@@ -29,8 +29,8 @@ abstract final class SuperAppKeepAlive {
   static bool isParked(String miniAppId) =>
       KeepAliveRegistry._parked.containsKey(miniAppId);
 
-  /// Stops parked mini apps: one, or all. Call it on sign-out; the previous
-  /// user's session is still in a parked page's memory.
+  /// Stops parked mini apps: one, or all. [SuperAppHost.signOut] already
+  /// does this; the previous user's session is still in a parked page.
   static Future<void> clear({String? miniAppId}) => miniAppId == null
       ? KeepAliveRegistry.clearAll()
       : KeepAliveRegistry.evict(miniAppId);
@@ -61,7 +61,41 @@ class ParkedMiniApp {
 abstract final class KeepAliveRegistry {
   // Insertion-ordered: the first entry has been parked longest.
   static final _parked = <String, ParkedMiniApp>{};
+  static final _held = <String>{};
   static _MemoryPressureObserver? _observer;
+
+  static bool isHeld(String miniAppId) => _held.contains(miniAppId);
+
+  /// Stops keep-alive expiry for [miniAppId] (a live call).
+  static void hold(String miniAppId) {
+    _held.add(miniAppId);
+    _parked[miniAppId]?._expiry?.cancel();
+    _parked[miniAppId]?._expiry = null;
+  }
+
+  /// Restores normal expiry if [miniAppId] is parked.
+  static void releaseHold(String miniAppId) {
+    _held.remove(miniAppId);
+    _armExpiry(miniAppId);
+  }
+
+  static void releaseAllHolds() {
+    final ids = _held.toList();
+    _held.clear();
+    for (final id in ids) {
+      _armExpiry(id);
+    }
+  }
+
+  static void _armExpiry(String miniAppId) {
+    final parked = _parked[miniAppId];
+    if (parked == null || isHeld(miniAppId)) return;
+    parked._expiry?.cancel();
+    parked._expiry = Timer(
+      SuperAppKeepAlive.duration,
+      () => evict(miniAppId),
+    );
+  }
 
   /// The parked [miniApp], if it can be reused for [userId]; it is no longer
   /// parked afterwards. A stale one (other user, changed catalog entry) is
@@ -83,18 +117,31 @@ abstract final class KeepAliveRegistry {
     final previous = _parked.remove(id);
     if (previous != null) _dispose(previous, 'replaced');
     _parked[id] = parked;
-    parked._expiry = Timer(SuperAppKeepAlive.duration, () => evict(id));
+    if (!isHeld(id)) {
+      parked._expiry = Timer(SuperAppKeepAlive.duration, () => evict(id));
+    }
     while (_parked.length > SuperAppKeepAlive.maxEntries) {
-      _dispose(_parked.remove(_parked.keys.first)!, 'over limit');
+      String? victim;
+      for (final parkedId in _parked.keys) {
+        if (!isHeld(parkedId)) {
+          victim = parkedId;
+          break;
+        }
+      }
+      if (victim == null) break;
+      _dispose(_parked.remove(victim)!, 'over limit');
     }
     _observer ??= _MemoryPressureObserver()..attach();
     BridgeDebugger.logLoad(
       parked.miniApp.name,
-      'kept alive for ${SuperAppKeepAlive.duration.inSeconds}s',
+      isHeld(id)
+          ? 'kept alive for a call'
+          : 'kept alive for ${SuperAppKeepAlive.duration.inSeconds}s',
     );
   }
 
   static Future<void> evict(String miniAppId, [String reason = 'expired']) {
+    if (reason == 'expired' && isHeld(miniAppId)) return Future.value();
     final parked = _parked.remove(miniAppId);
     return parked == null ? Future.value() : _dispose(parked, reason);
   }
@@ -102,6 +149,7 @@ abstract final class KeepAliveRegistry {
   static Future<void> clearAll([String reason = 'cleared']) async {
     final all = _parked.values.toList();
     _parked.clear();
+    if (reason != 'dropped on memory pressure') _held.clear();
     await Future.wait(all.map((p) => _dispose(p, reason)));
   }
 
@@ -126,6 +174,11 @@ class _MemoryPressureObserver with WidgetsBindingObserver {
 
   @override
   void didHaveMemoryPressure() {
-    KeepAliveRegistry.clearAll('dropped on memory pressure');
+    final drop = KeepAliveRegistry._parked.keys
+        .where((id) => !KeepAliveRegistry.isHeld(id))
+        .toList();
+    for (final id in drop) {
+      KeepAliveRegistry.evict(id, 'dropped on memory pressure');
+    }
   }
 }

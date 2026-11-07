@@ -1,0 +1,8 @@
+.idea/
+.DS_Store
+DerivedData/
+build/
+GeneratedPluginRegistrant.h
+GeneratedPluginRegistrant.m
+.generated/
+xcuserdata

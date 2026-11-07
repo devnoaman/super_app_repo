@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:super_app_common/super_app_common.dart';
 
+import '../permissions/super_app_permissions.dart';
 import 'capability_handler.dart';
 import 'handlers/default_handlers.dart';
 import 'shell_context.dart';
@@ -63,6 +64,14 @@ class CapabilityRegistry {
       return ShellEnvelope.failure(
         ShellErrorCode.permissionDenied,
         '"$op" requires the "$permission" permission',
+      );
+    }
+    if (grantedPermissions != null &&
+        SuperAppPermissions.needsPrompt(permission) &&
+        !await SuperAppPermissions.ensure(ctx, permission)) {
+      return ShellEnvelope.failure(
+        ShellErrorCode.permissionDenied,
+        'User denied the "$permission" permission',
       );
     }
     try {

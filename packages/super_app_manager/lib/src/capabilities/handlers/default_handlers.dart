@@ -1,5 +1,7 @@
 import '../capability_handler.dart';
+import 'alarm_handlers.dart';
 import 'auth_handlers.dart';
+import 'call_session_handler.dart';
 import 'drafts_handlers.dart';
 import 'launch_uri_handler.dart';
 import 'outbox_handlers.dart';
@@ -28,4 +30,13 @@ List<CapabilityHandler<dynamic, dynamic>> defaultCapabilityHandlers() => [
   FlushOutboxHandler(),
   AuthorizeHandler(),
   GetAccessTokenHandler(),
+  ScheduleAlarmHandler(),
+  CancelAlarmHandler(),
+  ListAlarmsHandler(),
+  const SetCallActiveHandler(),
+  const ReportIncomingCallHandler(),
+  const ReportOutgoingCallHandler(),
+  const EndCallHandler(),
+  const UpdateCallHandler(),
+  const TakePendingCallHandler(),
 ];

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/super_app_manager_strings.dart';
 import '../../mini_app_entity/mini_app_entity.dart';
+import '../host_chrome.dart';
 
 /// Asks before opening a link that leaves [miniApp]. Resolves to `true` when
 /// the user chooses to continue in the external browser.
@@ -10,7 +11,7 @@ Future<bool> showExternalLinkDialog(
   required MiniAppEntity miniApp,
   required Uri uri,
 }) async {
-  final result = await showDialog<bool>(
+  final result = await showHostDialog<bool>(
     context: context,
     builder: (_) => _ExternalLinkDialog(miniApp: miniApp, uri: uri),
   );
@@ -25,52 +26,50 @@ class _ExternalLinkDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final strings = context.samStrings;
+    final muted = Theme.of(
+      context,
+    ).colorScheme.onSurface.withValues(alpha: 0.55);
     final target = uri.host.isNotEmpty ? uri.host : uri.toString();
 
-    return AlertDialog(
-      icon: Icon(
-        Icons.open_in_new_rounded,
-        color: miniApp.primaryColor == Colors.white
-            ? theme.colorScheme.primary
-            : miniApp.primaryColor,
+    return HostDialogCard(
+      footer: ShellSplitBar(
+        dismissLabel: strings.cancel,
+        confirmLabel: strings.open,
+        onDismiss: () => Navigator.of(context).pop(false),
+        onConfirm: () => Navigator.of(context).pop(true),
       ),
-      title: Text(strings.externalLinkTitle(miniApp.name)),
-      content: Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(strings.externalLinkMessage),
+          MiniAppMark(miniApp: miniApp, size: 40),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
+          Text(
+            strings.externalLinkTitle(miniApp.name),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              height: 1.25,
             ),
-            child: Text(
-              target,
-              textDirection: TextDirection.ltr,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            strings.externalLinkMessage,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 14, height: 1.4, color: muted),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            target,
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.ltr,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 13, height: 1.35, color: muted),
           ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(strings.cancel),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(strings.proceed),
-        ),
-      ],
     );
   }
 }

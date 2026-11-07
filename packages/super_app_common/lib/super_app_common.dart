@@ -6,3 +6,5 @@ export './capabilities/capabilities.dart';
 export './capabilities/auth.dart';
 export './capabilities/drafts.dart';
 export './capabilities/outbox.dart';
+export './capabilities/alarms.dart';
+export './capabilities/calls.dart';

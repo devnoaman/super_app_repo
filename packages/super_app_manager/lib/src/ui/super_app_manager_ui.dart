@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:super_app_common/super_app_common.dart';
 
 import '../components/check_qr_view.dart';
@@ -16,7 +15,10 @@ import '../presentation/dialogs/auth_consent_sheet.dart';
 import '../presentation/dialogs/external_link_dialog.dart';
 import '../presentation/dialogs/failed_load_mini_app.dart';
 import '../presentation/dialogs/loading_mini_app_screen.dart';
+import '../presentation/dialogs/permission_consent_sheet.dart';
 import '../presentation/dialogs/un_authorized_mini_app_screen.dart';
+import '../presentation/mini_app_report.dart';
+import '../presentation/host_chrome.dart';
 import '../utils/app_files.dart';
 import '../utils/extentions.dart';
 
@@ -128,6 +130,17 @@ class AuthConsentDetails {
   final List<String> scopes;
 }
 
+/// A mini app asks to use a catalog permission (`camera`, `scan`, …).
+class PermissionConsentDetails {
+  const PermissionConsentDetails({
+    required this.miniApp,
+    required this.permission,
+  });
+
+  final MiniAppEntity miniApp;
+  final String permission;
+}
+
 // ─── Builder types ───────────────────────────────────────────────────────────
 
 typedef MiniAppBarBuilder =
@@ -154,6 +167,11 @@ typedef PickLocationPrompt = Future<GeoPoint?> Function(BuildContext context);
 /// Resolve `true` to allow; the choice is remembered per user and mini app.
 typedef AuthConsentPrompt =
     Future<bool> Function(BuildContext context, AuthConsentDetails details);
+typedef PermissionConsentPrompt =
+    Future<bool> Function(
+      BuildContext context,
+      PermissionConsentDetails details,
+    );
 typedef MiniAppInfoPrompt =
     Future<void> Function(BuildContext context, MiniAppInfoDetails details);
 
@@ -190,6 +208,7 @@ class SuperAppManagerUi {
     this.scanQr,
     this.pickLocation,
     this.authConsent,
+    this.permissionConsent,
     this.miniAppInfo,
     this.sendReport,
   });
@@ -206,10 +225,11 @@ class SuperAppManagerUi {
   final ScanQrPrompt? scanQr;
   final PickLocationPrompt? pickLocation;
   final AuthConsentPrompt? authConsent;
+  final PermissionConsentPrompt? permissionConsent;
   final MiniAppInfoPrompt? miniAppInfo;
 
-  /// Shows "Send report" on the built-in error and unauthorized screens.
-  /// Without it the button is hidden, since there is nowhere to send to.
+  /// Delivers "Send report" on the built-in error and unauthorized screens.
+  /// Null uses a share sheet of the diagnostic text.
   final MiniAppReportSender? sendReport;
 
   /// Pass `listen: false` outside of `build` (callbacks, handlers).
@@ -231,6 +251,7 @@ class SuperAppManagerUi {
     ScanQrPrompt? scanQr,
     PickLocationPrompt? pickLocation,
     AuthConsentPrompt? authConsent,
+    PermissionConsentPrompt? permissionConsent,
     MiniAppInfoPrompt? miniAppInfo,
     MiniAppReportSender? sendReport,
   }) => SuperAppManagerUi(
@@ -244,6 +265,7 @@ class SuperAppManagerUi {
     scanQr: scanQr ?? this.scanQr,
     pickLocation: pickLocation ?? this.pickLocation,
     authConsent: authConsent ?? this.authConsent,
+    permissionConsent: permissionConsent ?? this.permissionConsent,
     miniAppInfo: miniAppInfo ?? this.miniAppInfo,
     sendReport: sendReport ?? this.sendReport,
   );
@@ -292,13 +314,24 @@ class SuperAppManagerUi {
         ),
       );
 
-  Future<bool> Function()? _reporter(
+  Future<bool> Function() _reporter(
     BuildContext context,
     MiniAppReportDetails details,
   ) {
-    final send = sendReport;
-    return send == null ? null : () => send(context, details);
+    final send = sendReport ?? shareMiniAppReport;
+    return () => send(context, details);
   }
+
+  Future<bool> promptPermissionConsent(
+    BuildContext context,
+    PermissionConsentDetails details,
+  ) =>
+      permissionConsent?.call(context, details) ??
+      showPermissionConsentSheet(
+        context,
+        miniApp: details.miniApp,
+        permission: details.permission,
+      );
 
   Future<bool> confirmExternalLink(
     BuildContext context,
@@ -318,21 +351,13 @@ class SuperAppManagerUi {
       details.bytes,
     );
     if (!context.mounted) return false;
-    final saved = await showModalBottomSheet<bool>(
+    final saved = await showHostSheet<bool>(
       context: context,
-      isScrollControlled: true,
-      isDismissible: true,
-      constraints: BoxConstraints(
-        minHeight: context.height * .9,
-        maxHeight: context.height * .9,
-      ),
-      builder: (_) => ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-        child: FileSaveScreen(
-          suggestedFileName: details.suggestedFileName,
-          data: file,
-          ctx: context,
-        ),
+      builder: (_) => FileSaveScreen(
+        suggestedFileName: details.suggestedFileName,
+        data: file,
+        accentColor: details.miniApp?.primaryColor,
+        ctx: context,
       ),
     );
     return saved == true;

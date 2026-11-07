@@ -50,8 +50,8 @@ abstract class OutboxStorage {
 
   Future<bool> delete(String userId, String miniAppId, String id);
 
-  /// Deletes entries matching all given filters, e.g. `userId` on logout.
-  /// Returns the count.
+  /// Deletes entries matching all given filters. Host logout uses
+  /// [SuperAppHost.signOut]. Returns the count.
   Future<int> clear({
     String? userId,
     String? miniAppId,

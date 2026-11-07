@@ -18,8 +18,7 @@ class CheckQrView extends StatefulHookWidget {
   State<CheckQrView> createState() => _CheckQrViewState();
 }
 
-class _CheckQrViewState extends State<CheckQrView>
-    with WidgetsBindingObserver {
+class _CheckQrViewState extends State<CheckQrView> with WidgetsBindingObserver {
   MobileScannerController? controller;
   Barcode? _barcode;
 

@@ -90,3 +90,30 @@ class SqliteAuthConsentStore implements AuthConsentStore {
     );
   }
 }
+
+/// In-memory [AuthConsentStore]; for tests and previews.
+class InMemoryAuthConsentStore implements AuthConsentStore {
+  final _granted = <String, Set<String>>{};
+
+  String _key(String userId, String miniAppId) => '$userId/$miniAppId';
+
+  @override
+  Future<Set<String>> granted(String userId, String miniAppId) async => {
+    ...?_granted[_key(userId, miniAppId)],
+  };
+
+  @override
+  Future<void> grant(
+    String userId,
+    String miniAppId,
+    Iterable<String> scopes,
+  ) async => (_granted[_key(userId, miniAppId)] ??= {}).addAll({'', ...scopes});
+
+  @override
+  Future<void> revoke(String userId, {String? miniAppId}) async =>
+      _granted.removeWhere(
+        (k, _) => miniAppId == null
+            ? k.startsWith('$userId/')
+            : k == _key(userId, miniAppId),
+      );
+}

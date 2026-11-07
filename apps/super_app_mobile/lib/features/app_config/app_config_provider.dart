@@ -21,11 +21,10 @@ class AppConfigNotifier extends Notifier<AppConfig> {
   void setLocale(String locale) => state = state.copyWith(deviceLocale: locale);
 
   /// Signs another user in (empty: signed out). Open mini apps get a
-  /// `SessionChangedEvent`; kept-alive ones are stopped.
-  void setUser(String userId) {
+  /// `SessionChangedEvent`; the previous user's session is dropped.
+  Future<void> setUser(String userId) async {
     if (userId == state.userId) return;
-    SuperAppKeepAlive.clear();
-    SuperAppAuth.clearTokens();
+    await SuperAppHost.signOut(state.userId);
     state = state.copyWith(userId: userId);
   }
 

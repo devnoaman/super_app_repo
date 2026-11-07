@@ -29,6 +29,7 @@ class BridgeDebugger {
     _openedAt[miniAppName] = Stopwatch()..start();
     _log(miniAppName, 'opening');
   }
+
   static bool _androidDebuggingEnabled = false;
 
   /// Makes mini-app WebViews debuggable from Chrome (`chrome://inspect`) on

@@ -61,8 +61,18 @@ class MiniAppHostController extends ValueNotifier<MiniAppHostState> {
     value = value.copyWith(status: Error(errorMessage));
   }
 
+  void showLoading() {
+    if (_disposed) return;
+    value = value.copyWith(status: Loading(), canGoBack: false);
+  }
+
+  void refuse(UnauthorizedReason reason) {
+    if (_disposed) return;
+    value = value.copyWith(status: Unauthorized(reason), canGoBack: false);
+  }
+
   Future<void> retry(InAppWebViewController? controller) async {
-    value = value.copyWith(status: Loading());
+    showLoading();
     await controller?.reload();
   }
 

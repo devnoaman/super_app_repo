@@ -1,0 +1,31 @@
+// Hosts and standalone mini apps apply this from android/build.gradle.kts
+// (project level, before other subprojects) so it runs before :app.
+// flutter_local_notifications requires core library desugaring on the application.
+// See repo ReadMe.md Step 5 and this package's README.
+def enableOn(Project target) {
+    target.pluginManager.withPlugin("com.android.application") {
+        def android = target.extensions.findByName("android")
+        if (android == null) {
+            return
+        }
+        android.compileOptions.coreLibraryDesugaringEnabled = true
+        android.defaultConfig.multiDexEnabled = true
+        def alreadyAdded = target.configurations.findByName("coreLibraryDesugaring")
+            ?.dependencies
+            ?.any { it.group == "com.android.tools" && it.name == "desugar_jdk_libs" }
+        if (!alreadyAdded) {
+            target.dependencies.add(
+                "coreLibraryDesugaring",
+                "com.android.tools:desugar_jdk_libs:2.1.4"
+            )
+        }
+    }
+}
+
+gradle.beforeProject { Project project ->
+    enableOn(project)
+}
+
+rootProject.subprojects { Project project ->
+    enableOn(project)
+}

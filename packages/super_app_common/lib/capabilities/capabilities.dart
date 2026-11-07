@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'alarms.dart';
 import 'auth.dart';
+import 'calls.dart';
 import 'drafts.dart';
 import 'outbox.dart';
 import 'shell_capability.dart';
@@ -290,6 +292,108 @@ abstract final class Capabilities {
     decodeResult: AccessToken.fromJson,
   );
 
+  /// Fires a notification or alarm at [ScheduleAlarmRequest.at]. Needs the
+  /// `alarm` permission. Tap follows `route` (mini app) or `url` (https).
+  static final scheduleAlarm =
+      ShellCapability<ScheduleAlarmRequest, ScheduledAlarm>(
+        name: 'scheduleAlarm',
+        permission: 'alarm',
+        encodeRequest: (r) => r.toJson(),
+        decodeRequest: ScheduleAlarmRequest.fromJson,
+        encodeResult: (r) => r.toJson(),
+        decodeResult: ScheduledAlarm.fromJson,
+      );
+
+  static final cancelAlarm = ShellCapability<String, bool>(
+    name: 'cancelAlarm',
+    permission: 'alarm',
+    encodeRequest: (id) => {'id': id},
+    decodeRequest: (json) => (json as Map)['id'] as String,
+    encodeResult: (r) => r,
+    decodeResult: (json) => json as bool,
+  );
+
+  /// Pending alarms of the calling mini app, soonest first.
+  static final listAlarms = ShellCapability<void, List<ScheduledAlarm>>(
+    name: 'listAlarms',
+    permission: 'alarm',
+    encodeRequest: (_) => null,
+    decodeRequest: (_) {},
+    encodeResult: (r) => [for (final a in r) a.toJson()],
+    decodeResult: (json) => [
+      for (final a in json as List) ScheduledAlarm.fromJson(a),
+    ],
+  );
+
+  /// Tells the host a live call is in progress so it does not expire or
+  /// pause this mini app's WebView. Needs the `microphone` permission.
+  /// Also marks the system call (CallKit / ConnectionService) connected
+  /// when `true`, and ends it when `false`.
+  static final setCallActive = ShellCapability<bool, void>(
+    name: 'setCallActive',
+    permission: 'microphone',
+    encodeRequest: (r) => r,
+    decodeRequest: (json) => json == true,
+    encodeResult: _none,
+    decodeResult: _ignore,
+    nullResultIsCancel: false,
+  );
+
+  /// Rings the lock screen (CallKit / ConnectionService). Use this when
+  /// signaling arrives while the mini app is open. Background ringing is
+  /// a PushKit / FCM payload the host reports natively. Needs `microphone`.
+  static final reportIncomingCall = ShellCapability<IncomingCallRequest, void>(
+    name: 'reportIncomingCall',
+    permission: 'microphone',
+    encodeRequest: (r) => r.toJson(),
+    decodeRequest: IncomingCallRequest.fromJson,
+    encodeResult: _none,
+    decodeResult: _ignore,
+    nullResultIsCancel: false,
+  );
+
+  static final reportOutgoingCall = ShellCapability<IncomingCallRequest, void>(
+    name: 'reportOutgoingCall',
+    permission: 'microphone',
+    encodeRequest: (r) => r.toJson(),
+    decodeRequest: IncomingCallRequest.fromJson,
+    encodeResult: _none,
+    decodeResult: _ignore,
+    nullResultIsCancel: false,
+  );
+
+  static final endCall = ShellCapability<String, void>(
+    name: 'endCall',
+    permission: 'microphone',
+    encodeRequest: (id) => {'callId': id},
+    decodeRequest: (json) => (json as Map)['callId'] as String,
+    encodeResult: _none,
+    decodeResult: _ignore,
+    nullResultIsCancel: false,
+  );
+
+  static final updateCall = ShellCapability<CallUpdate, void>(
+    name: 'updateCall',
+    permission: 'microphone',
+    encodeRequest: (r) => r.toJson(),
+    decodeRequest: CallUpdate.fromJson,
+    encodeResult: _none,
+    decodeResult: _ignore,
+    nullResultIsCancel: false,
+  );
+
+  /// The call that launched this mini app (answered from the lock screen),
+  /// or null. Needs `microphone`.
+  static final takePendingCall = ShellCapability<void, CallInfo?>(
+    name: 'takePendingCall',
+    permission: 'microphone',
+    encodeRequest: (_) => null,
+    decodeRequest: _ignore,
+    encodeResult: (r) => r?.toJson(),
+    decodeResult: (json) => json == null ? null : CallInfo.fromJson(json),
+    nullResultIsCancel: false,
+  );
+
   static final List<ShellCapability<dynamic, dynamic>> all = [
     pickImage,
     scanQr,
@@ -308,5 +412,14 @@ abstract final class Capabilities {
     flushOutbox,
     authorize,
     getAccessToken,
+    scheduleAlarm,
+    cancelAlarm,
+    listAlarms,
+    setCallActive,
+    reportIncomingCall,
+    reportOutgoingCall,
+    endCall,
+    updateCall,
+    takePendingCall,
   ];
 }

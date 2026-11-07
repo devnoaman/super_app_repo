@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:super_app_common/super_app_common.dart';
 import 'package:super_app_manager/src/components/qr_tips_dialog.dart';
 import 'package:super_app_manager/src/presentation/dialogs/failed_load_mini_app.dart';
+import 'package:super_app_manager/src/presentation/dialogs/loading_mini_app_screen.dart';
 import 'package:super_app_manager/src/presentation/dialogs/un_authorized_mini_app_screen.dart';
+import 'package:super_app_manager/src/presentation/host_chrome.dart';
 import 'package:super_app_manager/super_app_manager.dart';
 
 final _app = MiniAppEntity(
@@ -104,7 +106,7 @@ void main() {
     );
   });
 
-  testWidgets('report button is only wired when sendReport is set', (
+  testWidgets('report uses a share sheet by default, or sendReport', (
     tester,
   ) async {
     final errorDetails = MiniAppErrorDetails(
@@ -117,7 +119,7 @@ void main() {
     var screen =
         SuperAppManagerUi.of(context).buildError(context, errorDetails)
             as FailedToLoadMiniAppScreen;
-    expect(screen.onReport, isNull);
+    expect(screen.onReport, isNotNull);
 
     MiniAppReportDetails? sent;
     context = await _pump(
@@ -161,6 +163,35 @@ void main() {
     await tester.tap(find.text(strings.gotIt));
     await tester.pumpAndSettle();
     expect(find.text(strings.qrTips.first), findsNothing);
+  });
+
+  testWidgets('loading overlay is centered in the host stack', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(title: const Text('host')),
+          body: Stack(
+            children: [
+              const ColoredBox(
+                color: Colors.white,
+                child: SizedBox.expand(),
+              ),
+              Positioned.fill(child: LoadingMiniAppScreen(miniApp: _app)),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final stack = tester.getRect(find.byType(Stack).first);
+    final mark = tester.getRect(find.byType(MiniAppMark));
+    expect(mark.center.dy, closeTo(stack.center.dy, 80));
+    expect(mark.bottom, lessThan(stack.bottom - 120));
   });
 
   test('copyWith keeps unspecified builders', () {

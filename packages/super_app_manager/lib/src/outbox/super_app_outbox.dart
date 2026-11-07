@@ -54,7 +54,7 @@ class OutboxChange {
 /// SuperAppOutbox.start(); // in main(): replays what's left from last run
 /// SuperAppOutbox.allowUrl = (app, url) =>
 ///     SuperAppOutbox.sameHostAsMiniApp(app, url) || url.host == 'api.example.com';
-/// await SuperAppOutbox.storage.clear(userId: user.id); // on logout
+/// await SuperAppHost.signOut(user.id); // on logout
 /// ```
 ///
 /// Requests go out while the app is running; a request queued just before
