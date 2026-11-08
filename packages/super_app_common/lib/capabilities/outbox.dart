@@ -79,6 +79,7 @@ class OutboxItem {
     this.lastError,
     this.responseStatus,
     this.responseBody,
+    this.body,
   });
 
   final String id;
@@ -96,6 +97,9 @@ class OutboxItem {
   /// Truncated; meant for showing a result, not as the source of truth.
   final String? responseBody;
 
+  /// The request body, so a mini app can show what is still waiting.
+  final String? body;
+
   /// [nextAttemptAt], [lastError], [responseStatus] and [responseBody] are
   /// replaced, not merged: pass them again to keep them.
   OutboxItem update({
@@ -106,6 +110,7 @@ class OutboxItem {
     String? lastError,
     int? responseStatus,
     String? responseBody,
+    String? body,
   }) => OutboxItem(
     id: id,
     service: service,
@@ -119,6 +124,7 @@ class OutboxItem {
     lastError: lastError,
     responseStatus: responseStatus,
     responseBody: responseBody,
+    body: body ?? this.body,
   );
 
   Map<String, Object?> toJson() => {
@@ -134,6 +140,7 @@ class OutboxItem {
     'lastError': lastError,
     'responseStatus': responseStatus,
     'responseBody': responseBody,
+    'body': ?body,
   };
 
   factory OutboxItem.fromJson(Object? json) {
@@ -151,6 +158,7 @@ class OutboxItem {
       lastError: map['lastError'] as String?,
       responseStatus: (map['responseStatus'] as num?)?.toInt(),
       responseBody: map['responseBody'] as String?,
+      body: map['body'] as String?,
     );
   }
 }

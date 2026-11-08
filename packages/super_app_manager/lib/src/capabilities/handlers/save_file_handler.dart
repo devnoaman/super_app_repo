@@ -13,14 +13,19 @@ class SaveFileHandler extends CapabilityHandler<SaveFileRequest, void> {
 
   @override
   Future<void> handle(ShellContext ctx, SaveFileRequest request) async {
-    final saved = await ctx.ui.promptSaveFile(
-      ctx.requireContext,
-      SaveFileDetails(
-        miniApp: ctx.miniApp,
-        suggestedFileName: request.fileName,
-        bytes: request.bytes,
-      ),
-    );
+    final host = await ctx.openContext();
+    final saved =
+        await SuperAppManagerUi.of(
+          host,
+          listen: false,
+        ).promptSaveFile(
+          host,
+          SaveFileDetails(
+            miniApp: ctx.miniApp,
+            suggestedFileName: request.fileName,
+            bytes: request.bytes,
+          ),
+        );
     if (!saved) throw const ShellException(ShellErrorCode.cancelled);
   }
 }

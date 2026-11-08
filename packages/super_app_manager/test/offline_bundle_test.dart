@@ -231,11 +231,27 @@ void main() {
       expect(script, isNot(contains('.complete')));
     });
 
+    test('a live base href still serves files from the zip root', () async {
+      final rooted = MiniAppBundleServer(server.bundle, useHttps: true);
+      File('${server.bundle.directory.path}/index.html').writeAsStringSync(
+        '<html><base href="/mini-apps/live/events/">',
+      );
+      expect(rooted.assetPrefix, '/mini-apps/live/events/');
+      final js = await rooted.respond(
+        rooted.origin.resolve('mini-apps/live/events/main.dart.js'),
+      );
+      expect(utf8.decode(js.data), 'js');
+      expect(
+        rooted.startUrl('https://events.example.com/').path,
+        '/mini-apps/live/events/index.html',
+      );
+    });
+
     test('start URL keeps the remote query and fragment', () {
       final start = server.startUrl(
         'https://events.example.com/app/?lang=ar#/tickets',
       );
-      expect(start.path, '/');
+      expect(start.path, '/index.html');
       expect(start.query, 'lang=ar');
       expect(start.fragment, '/tickets');
     });
@@ -298,6 +314,9 @@ void main() {
         'png',
       );
 
+      expect(await SuperAppOffline.prepare(app), isNull);
+
+      SuperAppConnectivity.debugSetOnline(false);
       final server = await SuperAppOffline.prepare(app);
       expect(server, isNotNull);
       final js = await server!.respond(server.origin.resolve('main.dart.js'));

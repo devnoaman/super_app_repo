@@ -39,6 +39,9 @@ class MiniAppBridgeRepositoryImpl implements IMiniAppBridgeRepository {
 
     final ctx = ShellContext(miniApp: miniApp, currentConfig: currentConfig);
     final granted = miniApp.requiredPermissions.toSet();
+    // A signed-in mini app may queue writes to its own API. The outbox
+    // still refuses any other host.
+    if (granted.contains('auth')) granted.add('outbox');
     controller.addDebugJavaScriptHandler(
       handlerName: EventsHandler.shellInvoke,
       callback: (args) async {

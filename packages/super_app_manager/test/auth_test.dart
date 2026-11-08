@@ -177,6 +177,17 @@ void main() {
     expect(prompts, hasLength(3));
   });
 
+  testWidgets('offline does not exchange a token', (tester) async {
+    await pumpShell(tester);
+    SuperAppConnectivity.debugSetOnline(false);
+    addTearDown(() => SuperAppConnectivity.debugSetOnline(true));
+    await expectLater(
+      call(Capabilities.getAccessToken, scopes: ['profile']),
+      throwsCode(ShellErrorCode.failed),
+    );
+    expect(provider.tokens, 0);
+  });
+
   testWidgets('tokens are cached per user until cleared', (tester) async {
     await pumpShell(tester);
     final a = await call(Capabilities.getAccessToken, scopes: ['profile']);

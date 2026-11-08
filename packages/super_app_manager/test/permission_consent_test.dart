@@ -82,7 +82,11 @@ void main() {
     );
     expect(await store.granted('u1', 'events', 'camera'), isFalse);
     await store.grant('u1', 'events', 'camera');
+    await store.grant('u1', 'events', 'microphone');
     expect(await store.granted('u1', 'events', 'camera'), isTrue);
+    await store.revokeOne('u1', 'events', 'camera');
+    expect(await store.granted('u1', 'events', 'camera'), isFalse);
+    expect(await store.granted('u1', 'events', 'microphone'), isTrue);
     await store.revoke('u1', miniAppId: 'events');
     expect(await store.granted('u1', 'events', 'camera'), isFalse);
   });

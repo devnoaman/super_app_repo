@@ -12,12 +12,32 @@ class MiniAppHostState {
   final MiniAppStatus status;
   final bool canGoBack;
 
-  const MiniAppHostState({required this.status, required this.canGoBack});
+  /// Page load, from 0 to 1. The WebView reports this while the mini app
+  /// is still on the loading screen.
+  final double loadProgress;
 
-  MiniAppHostState copyWith({MiniAppStatus? status, bool? canGoBack}) {
+  /// The document has finished loading. The page can be shown before the
+  /// bridge handshake; that handshake used to leave the bar sitting at 100%.
+  final bool pageLoaded;
+
+  const MiniAppHostState({
+    required this.status,
+    required this.canGoBack,
+    this.loadProgress = 0,
+    this.pageLoaded = false,
+  });
+
+  MiniAppHostState copyWith({
+    MiniAppStatus? status,
+    bool? canGoBack,
+    double? loadProgress,
+    bool? pageLoaded,
+  }) {
     return MiniAppHostState(
       status: status ?? this.status,
       canGoBack: canGoBack ?? this.canGoBack,
+      loadProgress: loadProgress ?? this.loadProgress,
+      pageLoaded: pageLoaded ?? this.pageLoaded,
     );
   }
 }
@@ -63,7 +83,32 @@ class MiniAppHostController extends ValueNotifier<MiniAppHostState> {
 
   void showLoading() {
     if (_disposed) return;
-    value = value.copyWith(status: Loading(), canGoBack: false);
+    value = value.copyWith(
+      status: Loading(),
+      canGoBack: false,
+      loadProgress: 0,
+      pageLoaded: false,
+    );
+  }
+
+  /// Moves the loading bar forward. A finished document is not a painted
+  /// mini app: [pageLoaded] only marks that the file is in, and the loading
+  /// cover stays up until the bridge handshake.
+  void reportLoadProgress(int percent) {
+    if (_disposed) return;
+    final next = percent.clamp(0, 100) / 100;
+    final loaded = value.pageLoaded || percent >= 100;
+    if (next <= value.loadProgress && loaded == value.pageLoaded) return;
+    value = value.copyWith(
+      loadProgress: next > value.loadProgress ? next : null,
+      pageLoaded: loaded,
+    );
+  }
+
+  /// The document finished. The mini app engine may still be starting.
+  void markPageLoaded() {
+    if (_disposed || value.pageLoaded) return;
+    value = value.copyWith(pageLoaded: true);
   }
 
   void refuse(UnauthorizedReason reason) {

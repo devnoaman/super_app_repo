@@ -3,7 +3,11 @@ package io.superapp.super_app_manager
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.util.Log
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -33,12 +37,24 @@ class SuperAppManagerPlugin :
     PluginRegistry.NewIntentListener {
     private lateinit var channel: MethodChannel
     private var callsChannel: MethodChannel? = null
+    private var connectivityChannel: MethodChannel? = null
+    private var appContext: Context? = null
     private var activity: Activity? = null
     private var activityBinding: ActivityPluginBinding? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        appContext = binding.applicationContext
         channel = MethodChannel(binding.binaryMessenger, CHANNEL)
         channel.setMethodCallHandler(this)
+        val connectivity = MethodChannel(binding.binaryMessenger, CONNECTIVITY)
+        connectivity.setMethodCallHandler { call, result ->
+            if (call.method == "hasValidatedInternet") {
+                result.success(hasValidatedInternet())
+            } else {
+                result.notImplemented()
+            }
+        }
+        connectivityChannel = connectivity
         val calls = MethodChannel(binding.binaryMessenger, VoipCallManager.CHANNEL)
         calls.setMethodCallHandler { call, result -> VoipCallManager.onMethod(call, result) }
         VoipCallManager.attach(binding.applicationContext, calls)
@@ -49,6 +65,25 @@ class SuperAppManagerPlugin :
         channel.setMethodCallHandler(null)
         callsChannel?.setMethodCallHandler(null)
         callsChannel = null
+        connectivityChannel?.setMethodCallHandler(null)
+        connectivityChannel = null
+        appContext = null
+    }
+
+    /// A radio with signal bars is not a connection. Android marks a network
+    /// validated only after it can actually reach the internet.
+    private fun hasValidatedInternet(): Boolean {
+        val context = appContext ?: return false
+        val manager =
+            context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return false
+        val network = manager.activeNetwork
+        val capabilities = network?.let { manager.getNetworkCapabilities(it) }
+        val validated = capabilities != null &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        Log.i(TAG, "validatedInternet=$validated active=${network != null}")
+        return validated
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
@@ -56,6 +91,7 @@ class SuperAppManagerPlugin :
         activity = binding.activity
         binding.addOnNewIntentListener(this)
         capture(binding.activity.intent)
+        deliverReturn(binding.activity.intent)
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
@@ -76,7 +112,14 @@ class SuperAppManagerPlugin :
 
     override fun onNewIntent(intent: Intent): Boolean {
         capture(intent)
+        deliverReturn(intent)
         return false
+    }
+
+    private fun deliverReturn(intent: Intent?) {
+        val id = intent?.getStringExtra(VoipCallManager.EXTRA_RETURN) ?: return
+        intent.removeExtra(VoipCallManager.EXTRA_RETURN)
+        callsChannel?.invokeMethod("onReturnToCall", mapOf("miniAppId" to id))
     }
 
     override fun onMethodCall(
@@ -242,6 +285,8 @@ class SuperAppManagerPlugin :
 
     companion object {
         private const val CHANNEL = "super_app_manager/shortcuts"
+        private const val CONNECTIVITY = "super_app_manager/connectivity"
+        private const val TAG = "WorkLaneNet"
         private const val HOST = "s"
         private const val EXTRA_SHORTCUT_ID = "io.superapp.super_app_manager.shortcut_id"
         private const val EXTRA_SHORTCUT_URI = "io.superapp.super_app_manager.shortcut_uri"

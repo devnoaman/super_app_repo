@@ -5,4 +5,6 @@
     <string name="super_app_incoming_video">Video call</string>
     <string name="super_app_incoming_answer">Answer</string>
     <string name="super_app_incoming_decline">Decline</string>
+    <string name="super_app_ongoing_channel">Ongoing calls</string>
+    <string name="super_app_ongoing_return">Tap to return to the call</string>
 </resources>

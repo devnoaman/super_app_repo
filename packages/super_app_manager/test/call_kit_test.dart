@@ -103,6 +103,32 @@ void main() {
     await sub.cancel();
   });
 
+  test('answer keeps the offer stashed before the mini app opens', () async {
+    await SuperAppCalls.start();
+    await _call(Capabilities.reportIncomingCall, _req());
+    SuperAppCalls.note(
+      'c1',
+      sdp: 'v=0',
+      ice: const {'candidate': 'c', 'sdpMid': '0', 'sdpMLineIndex': 0},
+    );
+    native.answer('c1');
+    await Future<void>.delayed(Duration.zero);
+    expect(SuperAppCalls.pending?.payload['sdp'], 'v=0');
+    expect(SuperAppCalls.pending?.payload['room'], 'r1');
+    expect((SuperAppCalls.pending?.payload['ice'] as List).length, 1);
+
+    SuperAppCalls.note(
+      'c1',
+      ice: const {'candidate': 'd', 'sdpMid': '0', 'sdpMLineIndex': 1},
+    );
+    final ice = SuperAppCalls.pending?.payload['ice'] as List;
+    expect(ice, hasLength(2));
+    expect(
+      await _call(Capabilities.takePendingCall, null),
+      isA<CallInfo>().having((c) => c.payload['sdp'], 'sdp', 'v=0'),
+    );
+  });
+
   test('decline does not hold the WebView', () async {
     await SuperAppCalls.start();
     await _call(Capabilities.reportIncomingCall, _req());

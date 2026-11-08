@@ -5,4 +5,6 @@
     <string name="super_app_incoming_video">مكالمة فيديو</string>
     <string name="super_app_incoming_answer">رد</string>
     <string name="super_app_incoming_decline">رفض</string>
+    <string name="super_app_ongoing_channel">مكالمات جارية</string>
+    <string name="super_app_ongoing_return">اضغط للرجوع إلى المكالمة</string>
 </resources>

@@ -272,8 +272,18 @@ class SuperAppManagerUi {
 
   // ─── Resolved UI (custom builder or built-in) ──────────────────────────────
 
-  Widget buildLoading(BuildContext context, MiniAppEntity miniApp) =>
-      loading?.call(context, miniApp) ?? LoadingMiniAppScreen(miniApp: miniApp);
+  Widget buildLoading(
+    BuildContext context,
+    MiniAppEntity miniApp, {
+    double progress = 0,
+    bool starting = false,
+  }) =>
+      loading?.call(context, miniApp) ??
+      LoadingMiniAppScreen(
+        miniApp: miniApp,
+        progress: progress,
+        starting: starting,
+      );
 
   Widget buildVerifying(BuildContext context, MiniAppEntity miniApp) =>
       verifying?.call(context, miniApp) ??

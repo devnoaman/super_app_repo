@@ -69,6 +69,11 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   @override
   String get version => 'الإصدار';
   @override
+  String get worksOffline => 'يعمل دون اتصال';
+  @override
+  String get offlinePackMissing =>
+      'هذا التطبيق غير محفوظ على هذا الجهاز بعد. افتحه مرة واحدة أثناء الاتصال.';
+  @override
   String get minRequiredVersion => 'الحد الأدنى المطلوب';
   @override
   String get verifying => 'جارٍ التحقق...';
@@ -101,7 +106,7 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   String authConsentTitle(String appName) => 'تسجيل الدخول إلى $appName';
   @override
   String get authConsentMessage =>
-      'يستخدم حسابك في التطبيق الرئيسي. يمكنك إيقاف ذلك لاحقاً من الإعدادات.';
+      'يستخدم حسابك في التطبيق الرئيسي. يمكنك تغيير ذلك من شاشة معلومات التطبيق.';
   @override
   String get dontAllow => 'عدم السماح';
   @override
@@ -118,7 +123,8 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   @override
   String permissionConsentTitle(String appName) => 'السماح لـ $appName؟';
   @override
-  String get permissionConsentMessage => 'يمكنك إيقاف هذا لاحقاً من الإعدادات.';
+  String get permissionConsentMessage =>
+      'يمكنك تغيير هذا من شاشة معلومات التطبيق.';
 
   @override
   String get failedNetworkTitle => 'تعذّر الاتصال بالشبكة';

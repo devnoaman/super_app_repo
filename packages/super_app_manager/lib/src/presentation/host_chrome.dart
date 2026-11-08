@@ -341,6 +341,7 @@ class HostStatusPage extends StatelessWidget {
     required this.message,
     this.detail,
     this.progress = false,
+    this.fraction,
     this.actions = const [],
   });
 
@@ -349,6 +350,9 @@ class HostStatusPage extends StatelessWidget {
   final String message;
   final String? detail;
   final bool progress;
+
+  /// Determinate load, from 0 to 1. Shown as a bar instead of a spinner.
+  final double? fraction;
   final List<HostStatusAction> actions;
 
   @override
@@ -373,7 +377,7 @@ class HostStatusPage extends StatelessWidget {
                         MiniAppMark(
                           miniApp: miniApp,
                           size: 64,
-                          busy: progress,
+                          busy: progress && fraction == null,
                         ),
                         const SizedBox(height: 20),
                         Text(
@@ -395,6 +399,31 @@ class HostStatusPage extends StatelessWidget {
                             color: muted,
                           ),
                         ),
+                        if (fraction != null) ...[
+                          const SizedBox(height: 20),
+                          Semantics(
+                            label: context.samStrings.loadingProgress,
+                            value: '${(fraction!.clamp(0, 1) * 100).round()}%',
+                            child: SizedBox(
+                              width: 220,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: LinearProgressIndicator(
+                                  value: fraction!.clamp(0, 1).toDouble(),
+                                  minHeight: 4,
+                                  backgroundColor: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.08),
+                                  color: ShellColor.confirm,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '${(fraction!.clamp(0, 1) * 100).round()}%',
+                            style: TextStyle(fontSize: 13, color: muted),
+                          ),
+                        ],
                         if (detail != null && detail!.isNotEmpty) ...[
                           const SizedBox(height: 12),
                           Text(
@@ -693,10 +722,19 @@ IconData permissionIcon(String permission) {
 }
 
 class PermissionList extends StatelessWidget {
-  const PermissionList({super.key, required this.permissions, this.tone});
+  const PermissionList({
+    super.key,
+    required this.permissions,
+    this.tone,
+    this.trailing,
+  });
 
   final Iterable<String> permissions;
   final HostTone? tone;
+
+  /// A control for one permission, such as the allow switch. Null keeps the
+  /// row as a description only.
+  final Widget? Function(String permission)? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -710,7 +748,7 @@ class PermissionList extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Icon(permissionIcon(permission), size: 22, color: muted),
                 const SizedBox(width: 12),
@@ -734,6 +772,7 @@ class PermissionList extends StatelessWidget {
                     ],
                   ),
                 ),
+                ?trailing?.call(permission),
               ],
             ),
           ),

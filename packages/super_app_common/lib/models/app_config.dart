@@ -12,6 +12,11 @@ abstract class AppConfig with _$AppConfig {
     @Default("en_US") String? deviceLocale,
     double? topSafeArea,
 
+    /// Device bottom inset, in logical pixels. The host sends this when the
+    /// WebView itself is not padded, so a mini app's bottom bar can paint
+    /// into the home-indicator area and keep its contents above it.
+    @Default(0) double bottomSafeArea,
+
     /// Deprecated: use `shell.authorize()` / `shell.getAccessToken()`, which
     /// give each mini app its own short-lived, scoped credentials. This is
     /// the user's full session token, shared with every mini app.

@@ -39,6 +39,15 @@ class OutboxLimits {
 /// Decides which URLs a mini app may queue requests to.
 typedef OutboxUrlPolicy = bool Function(MiniAppEntity? miniApp, Uri url);
 
+/// Fresh request headers applied when a queued item is sent.
+///
+/// A mini-app token lasts minutes, so the host replaces `Authorization`
+/// here instead of storing one with the queued request.
+typedef OutboxAuthorizer = Future<Map<String, String>> Function({
+  required String userId,
+  required String miniAppId,
+});
+
 /// A sent or failed item, for the host to forward to the open mini app.
 class OutboxChange {
   const OutboxChange(this.userId, this.miniAppId, this.item);
@@ -63,6 +72,7 @@ abstract final class SuperAppOutbox {
   static OutboxStorage storage = SqliteOutboxStorage();
   static OutboxLimits limits = const OutboxLimits();
   static OutboxUrlPolicy allowUrl = sameHostAsMiniApp;
+  static OutboxAuthorizer? authorizer;
   static http.Client Function() clientFactory = http.Client.new;
 
   @visibleForTesting
@@ -109,6 +119,7 @@ abstract final class SuperAppOutbox {
     _timer = null;
     _queue = Future.value();
     _apps.clear();
+    authorizer = null;
   }
 
   static bool _schemeAllowed(Uri uri) =>
@@ -358,6 +369,11 @@ abstract final class SuperAppOutbox {
     var url = Uri.parse(entry.item.url);
     var headers = Map<String, String>.of(entry.headers);
     var body = entry.body;
+    final fresh = await authorizer?.call(
+      userId: entry.userId,
+      miniAppId: entry.miniAppId,
+    );
+    if (fresh != null) headers.addAll(fresh);
     final app = _policyApp(entry);
 
     for (var hop = 0; hop <= _maxRedirects; hop++) {

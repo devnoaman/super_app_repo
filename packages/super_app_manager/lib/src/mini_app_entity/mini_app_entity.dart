@@ -31,8 +31,8 @@ abstract class MiniAppEntity with _$MiniAppEntity {
     /// (needs the `auth` permission). The user still consents to them.
     @JsonKey(name: 'auth_scopes') @Default([]) List<String> authScopes,
 
-    /// A packaged build of the mini app. When set, the shell installs it
-    /// and serves it from disk, so the mini app opens without a network.
+    /// A packaged build of the mini app. The shell installs it and opens it
+    /// from disk when the phone is offline. An online open uses [url].
     OfflineBundle? offline,
   }) = _MiniAppEntity;
 

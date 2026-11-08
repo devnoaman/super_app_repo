@@ -21,8 +21,8 @@ mixin _$MiniAppEntity {
 /// check is what restricts access.
 @JsonKey(name: 'api_key') String? get apiKey;@JsonKey(name: 'primary_color')@ColorConverter() Color get primaryColor;@JsonKey(name: 'required_permissions') List<String> get requiredPermissions;/// Scopes the mini app may request with `authorize` / `getAccessToken`
 /// (needs the `auth` permission). The user still consents to them.
-@JsonKey(name: 'auth_scopes') List<String> get authScopes;/// A packaged build of the mini app. When set, the shell installs it
-/// and serves it from disk, so the mini app opens without a network.
+@JsonKey(name: 'auth_scopes') List<String> get authScopes;/// A packaged build of the mini app. The shell installs it and opens it
+/// from disk when the phone is offline. An online open uses [url].
  OfflineBundle? get offline;
 /// Create a copy of MiniAppEntity
 /// with the given fields replaced by the non-null parameter values.
@@ -274,8 +274,8 @@ class _MiniAppEntity implements MiniAppEntity {
   return EqualUnmodifiableListView(_authScopes);
 }
 
-/// A packaged build of the mini app. When set, the shell installs it
-/// and serves it from disk, so the mini app opens without a network.
+/// A packaged build of the mini app. The shell installs it and opens it
+/// from disk when the phone is offline. An online open uses [url].
 @override final  OfflineBundle? offline;
 
 /// Create a copy of MiniAppEntity

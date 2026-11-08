@@ -86,6 +86,17 @@ class OfflineBundleStore {
   Future<Directory> _appDir(String miniAppId) async =>
       Directory(p.join((await _root()).path, keyFor(miniAppId)));
 
+  /// Where [miniAppId] lives on disk, including an empty or missing folder.
+  Future<String> describe(String miniAppId) async {
+    final appDir = await _appDir(miniAppId);
+    if (!await appDir.exists()) return 'missing ${appDir.path}';
+    final names = <String>[];
+    await for (final entity in appDir.list(followLinks: false)) {
+      names.add(p.basename(entity.path));
+    }
+    return '${appDir.path} [${names.join(', ')}]';
+  }
+
   /// The installed bundle for [version], or the most recently installed one
   /// when [version] is null or not installed.
   Future<InstalledBundle?> installed(
@@ -127,6 +138,41 @@ class OfflineBundleStore {
     return _installing[key] ??= _install(miniAppId, bundle).whenComplete(() {
       _installing.remove(key);
     });
+  }
+
+  /// Installs a zip that is already on disk. Packs shipped inside the host
+  /// use this, so a phone with no connection can still open the current app.
+  Future<InstalledBundle> installArchive(
+    String miniAppId,
+    String version,
+    File zip,
+  ) async {
+    final existing = await installed(miniAppId, version: version);
+    if (existing != null && existing.version == version) return existing;
+
+    final appDir = await _appDir(miniAppId);
+    await appDir.create(recursive: true);
+    final staging = Directory(
+      p.join(appDir.path, '.staging-${DateTime.now().microsecondsSinceEpoch}'),
+    );
+    try {
+      await _extract(zip, staging);
+      final target = Directory(p.join(appDir.path, _versionDirName(version)));
+      if (await target.exists()) await target.delete(recursive: true);
+      await staging.rename(target.path);
+      await File(
+        p.join(target.path, _marker),
+      ).writeAsString(version, flush: true);
+      await _prune(appDir, keep: target.path);
+      return InstalledBundle(
+        miniAppId: miniAppId,
+        version: version,
+        directory: target,
+      );
+    } catch (_) {
+      await _deleteQuietly(staging);
+      rethrow;
+    }
   }
 
   Future<InstalledBundle> _install(

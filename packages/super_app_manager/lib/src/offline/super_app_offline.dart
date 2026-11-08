@@ -10,46 +10,48 @@ import 'package:super_app_manager/src/offline/super_app_connectivity.dart';
 ///
 /// A catalog `offline` zip is installed as before. Mini apps without one
 /// are packed from their live [MiniAppEntity.url] when that WebView is
-/// parked; later cold starts serve that copy from disk.
+/// parked. An online open always uses that URL. The installed copy is for
+/// when the phone is offline.
 abstract final class SuperAppOffline {
   static OfflineBundleStore store = OfflineBundleStore();
 
   /// Decides where [miniApp] loads from:
   ///
-  /// * a matching bundle is installed: from disk, online or not;
-  /// * online but not installed yet: from its URL (packed once parked);
-  /// * offline: from the newest installed version, if any.
+  /// * a validated internet connection: from its URL, so the WebView streams
+  ///   the page. A missing or stale bundle is installed in the background;
+  /// * no internet: from the installed bundle, if any.
   ///
-  /// Returns `null` to load from the mini app's URL.
+  /// Returns `null` to load from the mini app's URL. A local dev server is
+  /// always loaded from its URL.
   static Future<MiniAppBundleServer?> prepare(MiniAppEntity miniApp) async {
     if (_devServer(miniApp.url)) return null;
 
     final packed = miniApp.offline;
+    final online = await SuperAppConnectivity.check();
     InstalledBundle? installed;
     try {
+      // Online, the catalog version decides whether a download is due.
+      // Offline, the newest pack already on the phone is the one that runs.
       installed = await store.installed(
         miniApp.id,
-        version: packed?.version,
+        version: online ? packed?.version : null,
       );
     } catch (e) {
       debugPrint('SuperAppOffline: reading ${miniApp.id} failed: $e');
     }
-    if (packed != null &&
-        installed != null &&
-        installed.version == packed.version) {
-      return MiniAppBundleServer(installed);
-    }
-    if (packed == null && installed != null) {
-      if (await SuperAppConnectivity.check()) {
-        unawaited(capture(miniApp));
-      }
-      return MiniAppBundleServer(installed);
-    }
-
-    if (await SuperAppConnectivity.check()) {
-      if (packed != null) unawaited(install(miniApp));
-      // Live capture starts when that WebView is parked, so it doesn't
-      // compete with the open page for memory (which drops keep-alive).
+    final where = await store.describe(miniApp.id);
+    debugPrint(
+      'SuperAppOffline ${miniApp.id} online=$online '
+      'installed=${installed?.version ?? 'none'} '
+      'catalog=${packed?.version ?? 'none'} $where',
+    );
+    if (online) {
+      final stale =
+          packed != null &&
+          (installed == null || installed.version != packed.version);
+      if (stale) unawaited(install(miniApp));
+      // Refresh a captured live site without blocking the open page.
+      if (packed == null && installed != null) unawaited(capture(miniApp));
       return null;
     }
     return installed == null ? null : MiniAppBundleServer(installed);

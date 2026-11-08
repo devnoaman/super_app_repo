@@ -160,5 +160,9 @@ class IncomingCallActivity : Activity() {
             val activity = showing ?: return
             if (activity.callId == callId) activity.finish()
         }
+
+        fun finishAny() {
+            showing?.finish()
+        }
     }
 }

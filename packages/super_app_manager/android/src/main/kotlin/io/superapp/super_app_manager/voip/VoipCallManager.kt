@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.telecom.DisconnectCause
 import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
@@ -20,6 +21,7 @@ import io.flutter.plugin.common.MethodChannel.Result
 object VoipCallManager {
     const val CHANNEL = "super_app_manager/calls"
     const val EXTRA_CALL = "io.superapp.super_app_manager.call"
+    const val EXTRA_RETURN = "io.superapp.super_app_manager.return_mini_app"
     const val ACTION_ANSWER = "io.superapp.super_app_manager.ANSWER_CALL"
     const val ACTION_DECLINE = "io.superapp.super_app_manager.DECLINE_CALL"
 
@@ -33,6 +35,8 @@ object VoipCallManager {
     private val calls = LinkedHashMap<String, Map<String, Any?>>()
     private var pending: Map<String, Any?>? = null
     private val answered = HashSet<String>()
+    private val connected = HashSet<String>()
+    private val cancelled = HashSet<String>()
 
     fun attach(context: Context, channel: MethodChannel) {
         appContext = context.applicationContext
@@ -66,6 +70,24 @@ object VoipCallManager {
                 result.success(null)
             }
             "updateCall" -> {
+                val info = asMap(call.arguments)
+                val callId = info?.get("callId") as? String
+                if (info?.get("connected") == true && !callId.isNullOrEmpty()) {
+                    IncomingCallNotifier.cancel(appContext, callId)
+                    connected.add(callId)
+                    VoipConnectionService.activate(callId)
+                    answered.add(callId)
+                    val stored = calls[callId]
+                    if (stored != null) IncomingCallNotifier.showOngoing(appContext, stored)
+                    appContext?.let { CallAudioRoute.hold(it) }
+                }
+                result.success(null)
+            }
+            "setSpeaker" -> {
+                val context = appContext
+                if (context != null) {
+                    CallAudioRoute.setSpeaker(context, call.argument<Boolean>("speaker") == true)
+                }
                 result.success(null)
             }
             "voipToken" -> result.success(null)
@@ -108,9 +130,11 @@ object VoipCallManager {
         val info = HashMap(normalize(raw))
         info["outgoing"] = true
         val callId = info["callId"] as? String ?: return
+        cancelled.remove(callId)
         calls[callId] = info
         answered.add(callId)
         emit("incoming", info)
+        appContext?.let { CallAudioRoute.hold(it) }
     }
 
     fun answer(callId: String) {
@@ -119,25 +143,43 @@ object VoipCallManager {
         pending = info
         IncomingCallNotifier.cancel(appContext, callId)
         emit("answered", info)
+        appContext?.let { CallAudioRoute.hold(it) }
         bringHostToFront()
     }
 
     fun decline(callId: String) {
         val info = calls.remove(callId) ?: return
         answered.remove(callId)
+        connected.remove(callId)
         if (pending?.get("callId") == callId) pending = null
         IncomingCallNotifier.cancel(appContext, callId)
+        releaseTelecom(callId, DisconnectCause.REJECTED)
         emit("declined", info)
+        quietIfIdle()
     }
 
     fun end(callId: String?) {
         if (callId.isNullOrEmpty()) return
         val info = calls.remove(callId)
         answered.remove(callId)
+        connected.remove(callId)
         if (pending?.get("callId") == callId) pending = null
         IncomingCallNotifier.cancel(appContext, callId)
+        releaseTelecom(callId, DisconnectCause.LOCAL)
         if (info != null) emit("ended", info)
+        quietIfIdle()
     }
+
+    private fun quietIfIdle() {
+        if (calls.isNotEmpty()) return
+        IncomingCallNotifier.silence(appContext)
+        CallAudioRoute.release(appContext)
+    }
+
+    fun isConnected(callId: String): Boolean = connected.contains(callId)
+
+    fun outgoingStillCurrent(callId: String): Boolean =
+        callId.isNotEmpty() && calls.containsKey(callId) && !cancelled.contains(callId)
 
     fun endAll() {
         val ids = calls.keys.toList()
@@ -145,6 +187,12 @@ object VoipCallManager {
     }
 
     fun active(callId: String): Map<String, Any?>? = calls[callId]
+
+    private fun releaseTelecom(callId: String, cause: Int) {
+        cancelled.add(callId)
+        VoipConnectionService.finish(callId, cause)
+        if (calls.isEmpty()) VoipConnectionService.finishAll(cause)
+    }
 
     private fun registerPhoneAccount(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -188,11 +236,14 @@ object VoipCallManager {
     private fun bringHostToFront() {
         val context = appContext ?: return
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-        launch.addFlags(
+        // The launcher intent includes RESET_TASK_IF_NEEDED. Adding flags
+        // keeps that one, and answering then clears the Flutter stack. The
+        // calls page is created again, its kept-alive WebView is dropped,
+        // and the new page stays on the loading screen.
+        launch.flags =
             Intent.FLAG_ACTIVITY_NEW_TASK or
                 Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
-        )
+                Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
         launch.putExtra(EXTRA_CALL, pending?.get("callId") as? String)
         context.startActivity(launch)
     }

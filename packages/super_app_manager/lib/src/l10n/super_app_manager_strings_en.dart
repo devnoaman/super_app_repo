@@ -69,6 +69,11 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   @override
   String get version => 'Version';
   @override
+  String get worksOffline => 'Works offline';
+  @override
+  String get offlinePackMissing =>
+      'This mini app is not saved on this phone yet. Open it once while you are online.';
+  @override
   String get minRequiredVersion => 'Min. required';
   @override
   String get verifying => 'Verifying...';
@@ -101,7 +106,7 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   String authConsentTitle(String appName) => 'Sign in to $appName';
   @override
   String get authConsentMessage =>
-      'This uses your Super App account. You can turn it off later in Settings.';
+      'This uses your Super App account. You can change this from the app info screen.';
   @override
   String get dontAllow => "Don't Allow";
   @override
@@ -119,7 +124,7 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   String permissionConsentTitle(String appName) => 'Allow $appName?';
   @override
   String get permissionConsentMessage =>
-      'You can turn this off later in Settings.';
+      'You can change this from the app info screen.';
 
   @override
   String get failedNetworkTitle => "Couldn't connect to the network";

@@ -42,10 +42,15 @@ abstract final class SuperAppPermissions {
     final key = '$userId\u0000${app.id}\u0000$permission';
     return _inFlight[key] ??= () async {
       try {
-        final allowed = await ctx.ui.promptPermissionConsent(
-          ctx.requireContext,
-          PermissionConsentDetails(miniApp: app, permission: permission),
-        );
+        final host = await ctx.openContext();
+        final allowed =
+            await SuperAppManagerUi.of(
+              host,
+              listen: false,
+            ).promptPermissionConsent(
+              host,
+              PermissionConsentDetails(miniApp: app, permission: permission),
+            );
         if (allowed) await consent.grant(userId, app.id, permission);
         return allowed;
       } finally {

@@ -14,6 +14,8 @@ abstract class CallsPlatform {
 
   Future<void> updateCall(CallUpdate update);
 
+  Future<void> setSpeaker(bool speaker);
+
   Future<String?> voipToken();
 
   Future<CallInfo?> takePending();
@@ -63,6 +65,10 @@ class MethodChannelCallsPlatform implements CallsPlatform {
   @override
   Future<void> updateCall(CallUpdate update) =>
       _invoke('updateCall', update.toJson());
+
+  @override
+  Future<void> setSpeaker(bool speaker) =>
+      _invoke('setSpeaker', {'speaker': speaker});
 
   @override
   Future<String?> voipToken() async {
@@ -148,6 +154,9 @@ class InMemoryCallsPlatform implements CallsPlatform {
 
   @override
   Future<void> updateCall(CallUpdate update) async {}
+
+  @override
+  Future<void> setSpeaker(bool speaker) async {}
 
   @override
   Future<String?> voipToken() async => token;

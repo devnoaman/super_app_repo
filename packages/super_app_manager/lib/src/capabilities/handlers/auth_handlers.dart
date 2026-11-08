@@ -1,6 +1,7 @@
 import 'package:super_app_common/super_app_common.dart';
 
 import '../../auth/super_app_auth.dart';
+import '../../offline/super_app_connectivity.dart';
 import '../../ui/super_app_manager_ui.dart';
 import '../capability_handler.dart';
 import '../shell_context.dart';
@@ -53,8 +54,12 @@ mixin _Auth {
       final key = '$userId\u0000${app.id}\u0000${scopes.join(' ')}';
       final prompt = _consentPrompts[key] ??= () async {
         try {
-          return await ctx.ui.promptAuthConsent(
-            ctx.requireContext,
+          final host = await ctx.openContext();
+          return await SuperAppManagerUi.of(
+            host,
+            listen: false,
+          ).promptAuthConsent(
+            host,
             AuthConsentDetails(miniApp: app, scopes: scopes),
           );
         } finally {
@@ -94,6 +99,9 @@ class GetAccessTokenHandler extends CapabilityHandler<AuthRequest, AccessToken>
     final grant = await grantFor(ctx, request);
     final cached = SuperAppAuth.cachedToken(grant);
     if (cached != null) return cached;
+    if (!SuperAppConnectivity.isOnline.value) {
+      throw const ShellException(ShellErrorCode.failed, '');
+    }
     final token = await SuperAppAuth.provider!.accessToken(grant);
     SuperAppAuth.cacheToken(grant, token);
     return token;

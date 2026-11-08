@@ -7,6 +7,9 @@ abstract class PermissionConsentStore {
   Future<bool> granted(String userId, String miniAppId, String permission);
   Future<void> grant(String userId, String miniAppId, String permission);
 
+  /// Revokes one permission, leaving the mini app's other grants in place.
+  Future<void> revokeOne(String userId, String miniAppId, String permission);
+
   /// Revokes one mini app's permissions, or every mini app's for [userId].
   Future<void> revoke(String userId, {String? miniAppId});
 }
@@ -80,6 +83,19 @@ class SqlitePermissionConsentStore implements PermissionConsentStore {
   }
 
   @override
+  Future<void> revokeOne(
+    String userId,
+    String miniAppId,
+    String permission,
+  ) async {
+    await (await _database).delete(
+      _table,
+      where: 'user_id = ? AND mini_app_id = ? AND permission = ?',
+      whereArgs: [userId, miniAppId, permission],
+    );
+  }
+
+  @override
   Future<void> revoke(String userId, {String? miniAppId}) async {
     await (await _database).delete(
       _table,
@@ -109,6 +125,13 @@ class InMemoryPermissionConsentStore implements PermissionConsentStore {
     String miniAppId,
     String permission,
   ) async => (_granted[_key(userId, miniAppId)] ??= {}).add(permission);
+
+  @override
+  Future<void> revokeOne(
+    String userId,
+    String miniAppId,
+    String permission,
+  ) async => _granted[_key(userId, miniAppId)]?.remove(permission);
 
   @override
   Future<void> revoke(String userId, {String? miniAppId}) async =>

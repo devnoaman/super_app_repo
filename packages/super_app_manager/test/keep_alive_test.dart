@@ -83,6 +83,25 @@ void main() {
     expect(SuperAppKeepAlive.isParked('b'), isFalse);
   });
 
+  test('a pinned mini app stays past the keep-alive duration', () async {
+    SuperAppKeepAlive.duration = const Duration(milliseconds: 20);
+    KeepAliveRegistry.pin('events');
+    KeepAliveRegistry.park(_parked(_app('events')));
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(SuperAppKeepAlive.isParked('events'), isTrue);
+  });
+
+  test('a live call keeps its page when the catalog entry changed', () {
+    final app = _app('events');
+    SuperAppCallSession.setActive('events', true);
+    final parked = _parked(app);
+    KeepAliveRegistry.park(parked);
+    expect(
+      KeepAliveRegistry.take(_app('events', version: '1.1.0'), 'u1'),
+      same(parked),
+    );
+  });
+
   test('a live call is not expired', () async {
     SuperAppKeepAlive.duration = const Duration(milliseconds: 20);
     SuperAppCallSession.setActive('events', true);

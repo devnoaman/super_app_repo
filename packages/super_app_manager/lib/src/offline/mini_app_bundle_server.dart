@@ -42,11 +42,36 @@ class MiniAppBundleServer {
       ? Uri(scheme: 'https', host: '$_key.$httpsHostSuffix', path: '/')
       : Uri(scheme: scheme, host: _key, path: '/');
 
-  /// The URL to open: the bundle root, keeping the query and fragment of the
-  /// mini app's remote URL (hash routes, launch parameters).
+  /// `<base href>` from the pack, or `/`. A live publish rewrites that href
+  /// to `/mini-apps/live/<id>/` while the files stay at the zip root.
+  String get assetPrefix {
+    final cached = _assetPrefix;
+    if (cached != null) return cached;
+    final html = File(p.join(bundle.directory.path, 'index.html'));
+    var href = '/';
+    if (html.existsSync()) {
+      final match = RegExp(
+        '<base\\s+href="([^"]*)"',
+        caseSensitive: false,
+      ).firstMatch(html.readAsStringSync());
+      final raw = match?.group(1) ?? '/';
+      if (raw.startsWith('/')) {
+        href = raw.endsWith('/') ? raw : '$raw/';
+      }
+    }
+    return _assetPrefix = href;
+  }
+
+  String? _assetPrefix;
+
+  /// The URL to open: the bundle's index, keeping the query and fragment of
+  /// the mini app's remote URL (hash routes, launch parameters).
   Uri startUrl(String remoteUrl) {
     final remote = Uri.tryParse(remoteUrl);
+    final prefix = assetPrefix;
+    final path = prefix.endsWith('/') ? '${prefix}index.html' : '$prefix/index.html';
     return origin.replace(
+      path: path,
       query: remote?.hasQuery == true ? remote!.query : null,
       fragment: remote?.hasFragment == true ? remote!.fragment : null,
     );
@@ -59,7 +84,11 @@ class MiniAppBundleServer {
   /// fall back to `index.html`, so path-based routes reload correctly.
   Future<BundleResponse> respond(Uri url) async {
     final root = bundle.directory.path;
-    var relative = url.pathSegments.where((s) => s.isNotEmpty).join('/');
+    final prefix = assetPrefix;
+    final requestPath = prefix != '/' && url.path.startsWith(prefix)
+        ? url.path.substring(prefix.length)
+        : url.path;
+    var relative = requestPath.split('/').where((s) => s.isNotEmpty).join('/');
     if (relative.isEmpty || url.path.endsWith('/')) {
       relative = p.url.join(relative, 'index.html');
     }

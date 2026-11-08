@@ -39,6 +39,16 @@ abstract final class SuperAppCalls {
   static CallInfo? _pending;
   static final _active = <String, CallInfo>{};
 
+  /// Bumps whenever the live-call set changes, so a host banner can rebuild.
+  static final revision = ValueNotifier<int>(0);
+
+  /// Mini app to open when the ongoing-call notification is tapped.
+  static final _returns = StreamController<String>.broadcast();
+
+  static Stream<String> get returns => _returns.stream;
+
+  static List<CallInfo> get current => List.unmodifiable(_active.values);
+
   static CallInfo? get pending => _pending;
 
   static CallInfo? pendingFor(String miniAppId) {
@@ -78,6 +88,7 @@ abstract final class SuperAppCalls {
       platform.handlePush(payload);
 
   static Future<void> reportIncoming(CallInfo call) async {
+    if (call.callId.isEmpty || _active.containsKey(call.callId)) return;
     _remember(call);
     await platform.reportIncoming(call);
   }
@@ -95,11 +106,15 @@ abstract final class SuperAppCalls {
     if (call != null) {
       SuperAppCallSession.setActive(call.miniAppId, false);
     }
+    _touch();
     await platform.endCall(callId);
   }
 
   static Future<void> updateCall(CallUpdate update) =>
       platform.updateCall(update);
+
+  /// Earpiece when [speaker] is false. The next call starts on the earpiece.
+  static Future<void> setSpeaker(bool speaker) => platform.setSpeaker(speaker);
 
   /// Ends every native call for [miniAppId] (or all of them). Used by
   /// `setCallActive(false)` and [SuperAppHost.signOut].
@@ -133,6 +148,11 @@ abstract final class SuperAppCalls {
       _tokens.add(token);
       return;
     }
+    if (method == 'onReturnToCall') {
+      final id = args is Map ? args['miniAppId'] as String? : null;
+      if (id != null && id.isNotEmpty) _returns.add(id);
+      return;
+    }
     if (method != 'onCallAction' || args is! Map) return;
     final event = CallActionEvent.fromJson(args);
     _apply(event);
@@ -146,13 +166,14 @@ abstract final class SuperAppCalls {
         _remember(call);
       case CallAction.answered:
         _remember(call);
-        _pending = call;
+        _pending = _active[call.callId] ?? call;
         SuperAppCallSession.setActive(call.miniAppId, true);
       case CallAction.declined:
       case CallAction.ended:
         _active.remove(call.callId);
         if (_pending?.callId == call.callId) _pending = null;
         SuperAppCallSession.setActive(call.miniAppId, false);
+        _touch();
       case CallAction.muted:
       case CallAction.unmuted:
       case CallAction.held:
@@ -161,9 +182,71 @@ abstract final class SuperAppCalls {
     }
   }
 
+  /// Keeps an offer or ICE candidate that arrived before the mini app opened.
+  static void note(String callId, {String? sdp, Map<String, Object?>? ice}) {
+    final call = _active[callId];
+    if (call == null) return;
+    final payload = Map<String, Object?>.from(call.payload);
+    if (sdp != null && sdp.isNotEmpty) payload['sdp'] = sdp;
+    if (ice != null) {
+      final existing = payload['ice'];
+      final list = existing is List ? List<Object?>.from(existing) : <Object?>[];
+      list.add(ice);
+      payload['ice'] = list;
+    }
+    final updated = call.copyWith(payload: payload);
+    _active[callId] = updated;
+    if (_pending?.callId == callId) _pending = updated;
+  }
+
   static void _remember(CallInfo call) {
     if (call.callId.isEmpty) return;
-    _active[call.callId] = call;
+    final existing = _active[call.callId];
+    _active[call.callId] = existing == null
+        ? call
+        : call.copyWith(payload: _mergePayload(existing.payload, call.payload));
+    _touch();
+  }
+
+  /// The OS echoes the call it was given at ring time. Offers and ICE noted
+  /// after that stay on the call the mini app joins.
+  static Map<String, Object?> _mergePayload(
+    Map<String, Object?> kept,
+    Map<String, Object?> incoming,
+  ) {
+    final payload = Map<String, Object?>.from(incoming);
+    for (final entry in kept.entries) {
+      if (entry.key == 'ice') {
+        payload['ice'] = _mergeIce(entry.value, payload['ice']);
+        continue;
+      }
+      final next = payload[entry.key];
+      if (next == null || (next is String && next.isEmpty)) {
+        payload[entry.key] = entry.value;
+      }
+    }
+    return payload;
+  }
+
+  static List<Object?> _mergeIce(Object? kept, Object? incoming) {
+    final merged = <Object?>[];
+    final seen = <String>{};
+    void add(Object? value) {
+      if (value is! List) return;
+      for (final item in value) {
+        final candidate = item is Map ? '${item['candidate']}' : '$item';
+        if (candidate.isEmpty || !seen.add(candidate)) continue;
+        merged.add(item);
+      }
+    }
+
+    add(kept);
+    add(incoming);
+    return merged;
+  }
+
+  static void _touch() {
+    revision.value++;
   }
 
   static void _emit(CallActionEvent event) {

@@ -4,17 +4,22 @@ import '../l10n/super_app_manager_strings.dart';
 import '../mini_app_entity/mini_app_entity.dart';
 import 'add_to_home_screen_button.dart';
 import 'host_chrome.dart';
+import 'mini_app_permission_access.dart';
 
 /// About-this-mini-app sheet. [leading] is host chrome such as theme controls.
 class MiniAppInfoSheet extends StatelessWidget {
   const MiniAppInfoSheet({
     super.key,
     required this.miniApp,
+    this.userId = '',
     this.onReload,
     this.leading,
   });
 
   final MiniAppEntity miniApp;
+
+  /// Signed-in user. When set, each consent permission can be allowed again.
+  final String userId;
   final VoidCallback? onReload;
   final Widget? leading;
 
@@ -53,6 +58,28 @@ class MiniAppInfoSheet extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: muted),
               ),
+              if (miniApp.offline != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 16,
+                      color: ShellColor.confirm,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      strings.worksOffline,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: ShellColor.confirm,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               if (leading != null) ...[
                 const SizedBox(height: 20),
                 leading!,
@@ -72,9 +99,18 @@ class MiniAppInfoSheet extends StatelessWidget {
                   style: TextStyle(fontSize: 13, color: muted),
                 ),
                 const SizedBox(height: 8),
-                PermissionList(
-                  permissions: miniApp.requiredPermissions,
+                MiniAppPermissionAccess(
+                  miniApp: miniApp,
+                  userId: userId,
                   tone: tone,
+                  onChanged: onReload == null
+                      ? null
+                      : () {
+                          Navigator.of(context).pop();
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            onReload!();
+                          });
+                        },
                 ),
               ],
               const SizedBox(height: 8),

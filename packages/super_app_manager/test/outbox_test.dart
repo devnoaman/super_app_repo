@@ -94,6 +94,14 @@ void main() {
   Future<List<OutboxItem>> list({MiniAppEntity? app, String user = 'u1'}) =>
       _call(Capabilities.listOutbox, null, app: app ?? events, user: user);
 
+  test('a fresh sign-in is applied when the queued request is sent', () async {
+    SuperAppOutbox.authorizer = ({required userId, required miniAppId}) async =>
+        {'Authorization': 'Bearer $userId-$miniAppId'};
+    await enqueue('/trips', id: 'trip-1');
+    await pumpEventQueue();
+    expect(requests.single.headers['authorization'], 'Bearer u1-events');
+  });
+
   test('sends right away when online, with an idempotency key', () async {
     final changes = <OutboxChange>[];
     final sub = SuperAppOutbox.changes.listen(changes.add);

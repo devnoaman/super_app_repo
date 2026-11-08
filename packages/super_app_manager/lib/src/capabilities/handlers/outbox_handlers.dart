@@ -37,7 +37,16 @@ class ListOutboxHandler extends CapabilityHandler<String?, List<OutboxItem>> {
       miniAppId: _miniAppId(ctx),
       service: service,
     ))
-      entry.item,
+      entry.item.update(
+        status: entry.item.status,
+        updatedAt: entry.item.updatedAt,
+        attempts: entry.item.attempts,
+        nextAttemptAt: entry.item.nextAttemptAt,
+        lastError: entry.item.lastError,
+        responseStatus: entry.item.responseStatus,
+        responseBody: entry.item.responseBody,
+        body: entry.body,
+      ),
   ];
 }
 

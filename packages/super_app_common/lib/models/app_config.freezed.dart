@@ -15,7 +15,10 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AppConfig {
 
- String get userId; String? get theme; String get apiEndpoint; String? get deviceLocale; double? get topSafeArea;/// Deprecated: use `shell.authorize()` / `shell.getAccessToken()`, which
+ String get userId; String? get theme; String get apiEndpoint; String? get deviceLocale; double? get topSafeArea;/// Device bottom inset, in logical pixels. The host sends this when the
+/// WebView itself is not padded, so a mini app's bottom bar can paint
+/// into the home-indicator area and keep its contents above it.
+ double get bottomSafeArea;/// Deprecated: use `shell.authorize()` / `shell.getAccessToken()`, which
 /// give each mini app its own short-lived, scoped credentials. This is
 /// the user's full session token, shared with every mini app.
 @Deprecated('Use shell.authorize() or shell.getAccessToken()') String get exchangeToken;/// Whether the device has a network connection. Set by the host; a
@@ -33,16 +36,16 @@ $AppConfigCopyWith<AppConfig> get copyWith => _$AppConfigCopyWithImpl<AppConfig>
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppConfig&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.theme, theme) || other.theme == theme)&&(identical(other.apiEndpoint, apiEndpoint) || other.apiEndpoint == apiEndpoint)&&(identical(other.deviceLocale, deviceLocale) || other.deviceLocale == deviceLocale)&&(identical(other.topSafeArea, topSafeArea) || other.topSafeArea == topSafeArea)&&(identical(other.exchangeToken, exchangeToken) || other.exchangeToken == exchangeToken)&&(identical(other.isOnline, isOnline) || other.isOnline == isOnline));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppConfig&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.theme, theme) || other.theme == theme)&&(identical(other.apiEndpoint, apiEndpoint) || other.apiEndpoint == apiEndpoint)&&(identical(other.deviceLocale, deviceLocale) || other.deviceLocale == deviceLocale)&&(identical(other.topSafeArea, topSafeArea) || other.topSafeArea == topSafeArea)&&(identical(other.bottomSafeArea, bottomSafeArea) || other.bottomSafeArea == bottomSafeArea)&&(identical(other.exchangeToken, exchangeToken) || other.exchangeToken == exchangeToken)&&(identical(other.isOnline, isOnline) || other.isOnline == isOnline));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,userId,theme,apiEndpoint,deviceLocale,topSafeArea,exchangeToken,isOnline);
+int get hashCode => Object.hash(runtimeType,userId,theme,apiEndpoint,deviceLocale,topSafeArea,bottomSafeArea,exchangeToken,isOnline);
 
 @override
 String toString() {
-  return 'AppConfig(userId: $userId, theme: $theme, apiEndpoint: $apiEndpoint, deviceLocale: $deviceLocale, topSafeArea: $topSafeArea, exchangeToken: $exchangeToken, isOnline: $isOnline)';
+  return 'AppConfig(userId: $userId, theme: $theme, apiEndpoint: $apiEndpoint, deviceLocale: $deviceLocale, topSafeArea: $topSafeArea, bottomSafeArea: $bottomSafeArea, exchangeToken: $exchangeToken, isOnline: $isOnline)';
 }
 
 
@@ -53,7 +56,7 @@ abstract mixin class $AppConfigCopyWith<$Res>  {
   factory $AppConfigCopyWith(AppConfig value, $Res Function(AppConfig) _then) = _$AppConfigCopyWithImpl;
 @useResult
 $Res call({
- String userId, String? theme, String apiEndpoint, String? deviceLocale, double? topSafeArea,@Deprecated('Use shell.authorize() or shell.getAccessToken()') String exchangeToken, bool isOnline
+ String userId, String? theme, String apiEndpoint, String? deviceLocale, double? topSafeArea, double bottomSafeArea,@Deprecated('Use shell.authorize() or shell.getAccessToken()') String exchangeToken, bool isOnline
 });
 
 
@@ -70,14 +73,15 @@ class _$AppConfigCopyWithImpl<$Res>
 
 /// Create a copy of AppConfig
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? userId = null,Object? theme = freezed,Object? apiEndpoint = null,Object? deviceLocale = freezed,Object? topSafeArea = freezed,Object? exchangeToken = null,Object? isOnline = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? userId = null,Object? theme = freezed,Object? apiEndpoint = null,Object? deviceLocale = freezed,Object? topSafeArea = freezed,Object? bottomSafeArea = null,Object? exchangeToken = null,Object? isOnline = null,}) {
   return _then(_self.copyWith(
 userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
 as String,theme: freezed == theme ? _self.theme : theme // ignore: cast_nullable_to_non_nullable
 as String?,apiEndpoint: null == apiEndpoint ? _self.apiEndpoint : apiEndpoint // ignore: cast_nullable_to_non_nullable
 as String,deviceLocale: freezed == deviceLocale ? _self.deviceLocale : deviceLocale // ignore: cast_nullable_to_non_nullable
 as String?,topSafeArea: freezed == topSafeArea ? _self.topSafeArea : topSafeArea // ignore: cast_nullable_to_non_nullable
-as double?,exchangeToken: null == exchangeToken ? _self.exchangeToken : exchangeToken // ignore: cast_nullable_to_non_nullable
+as double?,bottomSafeArea: null == bottomSafeArea ? _self.bottomSafeArea : bottomSafeArea // ignore: cast_nullable_to_non_nullable
+as double,exchangeToken: null == exchangeToken ? _self.exchangeToken : exchangeToken // ignore: cast_nullable_to_non_nullable
 as String,isOnline: null == isOnline ? _self.isOnline : isOnline // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
@@ -164,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String userId,  String? theme,  String apiEndpoint,  String? deviceLocale,  double? topSafeArea, @Deprecated('Use shell.authorize() or shell.getAccessToken()')  String exchangeToken,  bool isOnline)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String userId,  String? theme,  String apiEndpoint,  String? deviceLocale,  double? topSafeArea,  double bottomSafeArea, @Deprecated('Use shell.authorize() or shell.getAccessToken()')  String exchangeToken,  bool isOnline)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppConfig() when $default != null:
-return $default(_that.userId,_that.theme,_that.apiEndpoint,_that.deviceLocale,_that.topSafeArea,_that.exchangeToken,_that.isOnline);case _:
+return $default(_that.userId,_that.theme,_that.apiEndpoint,_that.deviceLocale,_that.topSafeArea,_that.bottomSafeArea,_that.exchangeToken,_that.isOnline);case _:
   return orElse();
 
 }
@@ -185,10 +189,10 @@ return $default(_that.userId,_that.theme,_that.apiEndpoint,_that.deviceLocale,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String userId,  String? theme,  String apiEndpoint,  String? deviceLocale,  double? topSafeArea, @Deprecated('Use shell.authorize() or shell.getAccessToken()')  String exchangeToken,  bool isOnline)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String userId,  String? theme,  String apiEndpoint,  String? deviceLocale,  double? topSafeArea,  double bottomSafeArea, @Deprecated('Use shell.authorize() or shell.getAccessToken()')  String exchangeToken,  bool isOnline)  $default,) {final _that = this;
 switch (_that) {
 case _AppConfig():
-return $default(_that.userId,_that.theme,_that.apiEndpoint,_that.deviceLocale,_that.topSafeArea,_that.exchangeToken,_that.isOnline);case _:
+return $default(_that.userId,_that.theme,_that.apiEndpoint,_that.deviceLocale,_that.topSafeArea,_that.bottomSafeArea,_that.exchangeToken,_that.isOnline);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -205,10 +209,10 @@ return $default(_that.userId,_that.theme,_that.apiEndpoint,_that.deviceLocale,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String userId,  String? theme,  String apiEndpoint,  String? deviceLocale,  double? topSafeArea, @Deprecated('Use shell.authorize() or shell.getAccessToken()')  String exchangeToken,  bool isOnline)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String userId,  String? theme,  String apiEndpoint,  String? deviceLocale,  double? topSafeArea,  double bottomSafeArea, @Deprecated('Use shell.authorize() or shell.getAccessToken()')  String exchangeToken,  bool isOnline)?  $default,) {final _that = this;
 switch (_that) {
 case _AppConfig() when $default != null:
-return $default(_that.userId,_that.theme,_that.apiEndpoint,_that.deviceLocale,_that.topSafeArea,_that.exchangeToken,_that.isOnline);case _:
+return $default(_that.userId,_that.theme,_that.apiEndpoint,_that.deviceLocale,_that.topSafeArea,_that.bottomSafeArea,_that.exchangeToken,_that.isOnline);case _:
   return null;
 
 }
@@ -220,7 +224,7 @@ return $default(_that.userId,_that.theme,_that.apiEndpoint,_that.deviceLocale,_t
 @JsonSerializable()
 
 class _AppConfig implements AppConfig {
-  const _AppConfig({required this.userId, this.theme = "dark", required this.apiEndpoint, this.deviceLocale = "en_US", this.topSafeArea, @Deprecated('Use shell.authorize() or shell.getAccessToken()') this.exchangeToken = '', this.isOnline = true});
+  const _AppConfig({required this.userId, this.theme = "dark", required this.apiEndpoint, this.deviceLocale = "en_US", this.topSafeArea, this.bottomSafeArea = 0, @Deprecated('Use shell.authorize() or shell.getAccessToken()') this.exchangeToken = '', this.isOnline = true});
   factory _AppConfig.fromJson(Map<String, dynamic> json) => _$AppConfigFromJson(json);
 
 @override final  String userId;
@@ -228,6 +232,10 @@ class _AppConfig implements AppConfig {
 @override final  String apiEndpoint;
 @override@JsonKey() final  String? deviceLocale;
 @override final  double? topSafeArea;
+/// Device bottom inset, in logical pixels. The host sends this when the
+/// WebView itself is not padded, so a mini app's bottom bar can paint
+/// into the home-indicator area and keep its contents above it.
+@override@JsonKey() final  double bottomSafeArea;
 /// Deprecated: use `shell.authorize()` / `shell.getAccessToken()`, which
 /// give each mini app its own short-lived, scoped credentials. This is
 /// the user's full session token, shared with every mini app.
@@ -249,16 +257,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppConfig&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.theme, theme) || other.theme == theme)&&(identical(other.apiEndpoint, apiEndpoint) || other.apiEndpoint == apiEndpoint)&&(identical(other.deviceLocale, deviceLocale) || other.deviceLocale == deviceLocale)&&(identical(other.topSafeArea, topSafeArea) || other.topSafeArea == topSafeArea)&&(identical(other.exchangeToken, exchangeToken) || other.exchangeToken == exchangeToken)&&(identical(other.isOnline, isOnline) || other.isOnline == isOnline));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppConfig&&(identical(other.userId, userId) || other.userId == userId)&&(identical(other.theme, theme) || other.theme == theme)&&(identical(other.apiEndpoint, apiEndpoint) || other.apiEndpoint == apiEndpoint)&&(identical(other.deviceLocale, deviceLocale) || other.deviceLocale == deviceLocale)&&(identical(other.topSafeArea, topSafeArea) || other.topSafeArea == topSafeArea)&&(identical(other.bottomSafeArea, bottomSafeArea) || other.bottomSafeArea == bottomSafeArea)&&(identical(other.exchangeToken, exchangeToken) || other.exchangeToken == exchangeToken)&&(identical(other.isOnline, isOnline) || other.isOnline == isOnline));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,userId,theme,apiEndpoint,deviceLocale,topSafeArea,exchangeToken,isOnline);
+int get hashCode => Object.hash(runtimeType,userId,theme,apiEndpoint,deviceLocale,topSafeArea,bottomSafeArea,exchangeToken,isOnline);
 
 @override
 String toString() {
-  return 'AppConfig(userId: $userId, theme: $theme, apiEndpoint: $apiEndpoint, deviceLocale: $deviceLocale, topSafeArea: $topSafeArea, exchangeToken: $exchangeToken, isOnline: $isOnline)';
+  return 'AppConfig(userId: $userId, theme: $theme, apiEndpoint: $apiEndpoint, deviceLocale: $deviceLocale, topSafeArea: $topSafeArea, bottomSafeArea: $bottomSafeArea, exchangeToken: $exchangeToken, isOnline: $isOnline)';
 }
 
 
@@ -269,7 +277,7 @@ abstract mixin class _$AppConfigCopyWith<$Res> implements $AppConfigCopyWith<$Re
   factory _$AppConfigCopyWith(_AppConfig value, $Res Function(_AppConfig) _then) = __$AppConfigCopyWithImpl;
 @override @useResult
 $Res call({
- String userId, String? theme, String apiEndpoint, String? deviceLocale, double? topSafeArea,@Deprecated('Use shell.authorize() or shell.getAccessToken()') String exchangeToken, bool isOnline
+ String userId, String? theme, String apiEndpoint, String? deviceLocale, double? topSafeArea, double bottomSafeArea,@Deprecated('Use shell.authorize() or shell.getAccessToken()') String exchangeToken, bool isOnline
 });
 
 
@@ -286,14 +294,15 @@ class __$AppConfigCopyWithImpl<$Res>
 
 /// Create a copy of AppConfig
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? userId = null,Object? theme = freezed,Object? apiEndpoint = null,Object? deviceLocale = freezed,Object? topSafeArea = freezed,Object? exchangeToken = null,Object? isOnline = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? userId = null,Object? theme = freezed,Object? apiEndpoint = null,Object? deviceLocale = freezed,Object? topSafeArea = freezed,Object? bottomSafeArea = null,Object? exchangeToken = null,Object? isOnline = null,}) {
   return _then(_AppConfig(
 userId: null == userId ? _self.userId : userId // ignore: cast_nullable_to_non_nullable
 as String,theme: freezed == theme ? _self.theme : theme // ignore: cast_nullable_to_non_nullable
 as String?,apiEndpoint: null == apiEndpoint ? _self.apiEndpoint : apiEndpoint // ignore: cast_nullable_to_non_nullable
 as String,deviceLocale: freezed == deviceLocale ? _self.deviceLocale : deviceLocale // ignore: cast_nullable_to_non_nullable
 as String?,topSafeArea: freezed == topSafeArea ? _self.topSafeArea : topSafeArea // ignore: cast_nullable_to_non_nullable
-as double?,exchangeToken: null == exchangeToken ? _self.exchangeToken : exchangeToken // ignore: cast_nullable_to_non_nullable
+as double?,bottomSafeArea: null == bottomSafeArea ? _self.bottomSafeArea : bottomSafeArea // ignore: cast_nullable_to_non_nullable
+as double,exchangeToken: null == exchangeToken ? _self.exchangeToken : exchangeToken // ignore: cast_nullable_to_non_nullable
 as String,isOnline: null == isOnline ? _self.isOnline : isOnline // ignore: cast_nullable_to_non_nullable
 as bool,
   ));

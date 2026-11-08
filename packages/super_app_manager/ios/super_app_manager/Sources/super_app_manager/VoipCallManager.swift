@@ -110,6 +110,10 @@ final class VoipCallManager: NSObject, CXProviderDelegate, PKPushRegistryDelegat
     case "endAll":
       endAll()
       result(nil)
+    case "setSpeaker":
+      let on = (call.arguments as? [String: Any])?["speaker"] as? Bool ?? false
+      setSpeaker(on)
+      result(nil)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -169,7 +173,15 @@ final class VoipCallManager: NSObject, CXProviderDelegate, PKPushRegistryDelegat
     guard let callId = args["callId"] as? String,
           let uuid = ids[callId] else { return }
     if args["connected"] as? Bool == true {
-      provider?.reportOutgoingCall(with: uuid, connectedAt: Date())
+      configureAudio()
+      let outgoing = calls[uuid]?["outgoing"] as? Bool == true
+      if outgoing {
+        provider?.reportOutgoingCall(with: uuid, connectedAt: Date())
+      } else if !answered.contains(uuid) {
+        answered.insert(uuid)
+        let answer = CXAnswerCallAction(call: uuid)
+        controller.request(CXTransaction(action: answer)) { _ in }
+      }
     }
     if let muted = args["muted"] as? Bool {
       emit(muted ? "muted" : "unmuted", calls[uuid] ?? [:])
@@ -318,6 +330,9 @@ final class VoipCallManager: NSObject, CXProviderDelegate, PKPushRegistryDelegat
     if let callId, pending?["callId"] as? String == callId {
       pending = nil
     }
+    if calls.isEmpty {
+      speaker = false
+    }
   }
 
   private func emit(_ action: String, _ info: [String: Any]) {
@@ -326,14 +341,28 @@ final class VoipCallManager: NSObject, CXProviderDelegate, PKPushRegistryDelegat
     channel?.invokeMethod("onCallAction", arguments: payload)
   }
 
+  private var speaker = false
+
+  private func setSpeaker(_ on: Bool) {
+    speaker = on
+    configureAudio()
+  }
+
   private func configureAudio() {
+    // voiceChat grabs the session exclusively and mutes the mini app WebView.
     let session = AVAudioSession.sharedInstance()
-    try? session.setCategory(
-      .playAndRecord,
-      mode: .voiceChat,
-      options: [.allowBluetooth, .allowBluetoothA2DP, .defaultToSpeaker]
-    )
-    try? session.setActive(true, options: [])
+    var options: AVAudioSession.CategoryOptions = [.allowBluetooth, .mixWithOthers]
+    if speaker {
+      options.insert(.defaultToSpeaker)
+    }
+    do {
+      try session.setCategory(.playAndRecord, mode: .default, options: options)
+    } catch {
+      try? session.setActive(false, options: [.notifyOthersOnDeactivation])
+      try? session.setCategory(.playAndRecord, mode: .default, options: options)
+    }
+    try? session.overrideOutputAudioPort(speaker ? .speaker : .none)
+    try? session.setActive(true)
   }
 }
 

@@ -66,6 +66,13 @@ abstract class SuperAppManagerStrings {
   String permissionDetail(String permission) => '';
   String get gotIt;
   String get version;
+
+  /// Shown when the mini app has an installed offline pack.
+  String get worksOffline => 'Works offline';
+
+  /// No internet, and this phone has no saved copy to open.
+  String get offlinePackMissing =>
+      'This mini app is not saved on this phone yet. Open it once while you are online.';
   String get minRequiredVersion;
   String get verifying;
   String loadError(String error);
