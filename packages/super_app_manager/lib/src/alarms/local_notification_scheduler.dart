@@ -32,7 +32,7 @@ class LocalNotificationScheduler implements AlarmScheduler {
       requestBadgePermission: true,
     );
     await _plugin.initialize(
-      const InitializationSettings(android: android, iOS: ios),
+      settings: const InitializationSettings(android: android, iOS: ios),
       onDidReceiveNotificationResponse: (response) {
         final payload = response.payload;
         if (payload != null && payload.isNotEmpty) onTap(payload);
@@ -77,18 +77,19 @@ class LocalNotificationScheduler implements AlarmScheduler {
       ),
     );
     await _plugin.zonedSchedule(
-      notificationId,
-      alarm.title,
-      alarm.body,
-      tz.TZDateTime.from(alarm.at.toLocal(), tz.local),
-      details,
+      id: notificationId,
+      title: alarm.title,
+      body: alarm.body,
+      scheduledDate: tz.TZDateTime.from(alarm.at.toLocal(), tz.local),
+      notificationDetails: details,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       payload: payload,
     );
   }
 
   @override
-  Future<void> cancel(int notificationId) => _plugin.cancel(notificationId);
+  Future<void> cancel(int notificationId) =>
+      _plugin.cancel(id: notificationId);
 
   @override
   Future<String?> launchPayload() async {
