@@ -32,7 +32,11 @@ class LocalNotificationScheduler implements AlarmScheduler {
       requestBadgePermission: true,
     );
     await _plugin.initialize(
-      settings: const InitializationSettings(android: android, iOS: ios),
+      settings: const InitializationSettings(
+        android: android,
+        iOS: ios,
+        macOS: ios,
+      ),
       onDidReceiveNotificationResponse: (response) {
         final payload = response.payload;
         if (payload != null && payload.isNotEmpty) onTap(payload);
