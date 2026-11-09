@@ -15,6 +15,7 @@ _AppConfig _$AppConfigFromJson(Map<String, dynamic> json) => _AppConfig(
   bottomSafeArea: (json['bottomSafeArea'] as num?)?.toDouble() ?? 0,
   exchangeToken: json['exchangeToken'] as String? ?? '',
   isOnline: json['isOnline'] as bool? ?? true,
+  launchRoute: json['launchRoute'] as String?,
 );
 
 Map<String, dynamic> _$AppConfigToJson(_AppConfig instance) =>
@@ -27,4 +28,5 @@ Map<String, dynamic> _$AppConfigToJson(_AppConfig instance) =>
       'bottomSafeArea': instance.bottomSafeArea,
       'exchangeToken': instance.exchangeToken,
       'isOnline': instance.isOnline,
+      'launchRoute': instance.launchRoute,
     };

@@ -32,6 +32,7 @@ class MiniAppBarDetails {
     required this.showInfo,
     required this.reload,
     required this.close,
+    required this.back,
   });
 
   final MiniAppEntity miniApp;
@@ -40,7 +41,12 @@ class MiniAppBarDetails {
   final bool isScrolled;
   final VoidCallback showInfo;
   final VoidCallback reload;
+
+  /// Leaves the mini app immediately.
   final VoidCallback close;
+
+  /// System back: pop in-app first, then [close].
+  final VoidCallback back;
 }
 
 /// A mini app failed to load.

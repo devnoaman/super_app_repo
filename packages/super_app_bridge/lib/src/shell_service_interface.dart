@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:super_app_common/super_app_common.dart';
 
 import 'shell_operations.dart';
@@ -57,6 +58,24 @@ abstract class ShellService {
   /// While the mini app is open, later deep links arrive as [NavigateEvent]s
   /// on [events].
   String? get launchRoute => null;
+
+  /// Navigator of the running mini app. Host system back pops this first.
+  static final navigatorKey = GlobalKey<NavigatorState>();
+
+  /// Extra back handling after the navigator is empty (rare). Return true
+  /// to consume the back.
+  bool Function()? backHandler;
+
+  /// Pops the top mini-app route. False when the stack is already at root,
+  /// so the host should close the mini app.
+  static bool popInApp() {
+    final nav = navigatorKey.currentState;
+    if (nav != null && nav.canPop()) {
+      nav.pop();
+      return true;
+    }
+    return maybeInstance?.backHandler?.call() ?? false;
+  }
 
   /// Id of the super app hosting this mini app (e.g. `com.acme.bank`), for a
   /// mini app embedded in several super apps; null outside one or when the

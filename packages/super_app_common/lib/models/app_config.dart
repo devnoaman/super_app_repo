@@ -27,6 +27,9 @@ abstract class AppConfig with _$AppConfig {
     /// Whether the device has a network connection. Set by the host; a
     /// connection doesn't guarantee a server is reachable.
     @Default(true) bool isOnline,
+
+    /// In-app path the host opened this mini app at, such as `/new`.
+    String? launchRoute,
   }) = _AppConfig;
 
   factory AppConfig.fromJson(Map<String, dynamic> json) =>

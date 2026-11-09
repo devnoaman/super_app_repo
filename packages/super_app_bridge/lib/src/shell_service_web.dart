@@ -83,9 +83,10 @@ class WebShellService extends ShellService {
     final marker = globalContext[EventsHandler.hostMarker];
     if (marker == null || !marker.isA<JSObject>()) return null;
     final value = (marker as JSObject)[key];
-    return value != null && value.isA<JSString>()
-        ? (value as JSString).toDart
-        : null;
+    if (value == null) return null;
+    if (value.isA<JSString>()) return (value as JSString).toDart;
+    final dartified = value.dartify();
+    return dartified is String && dartified.isNotEmpty ? dartified : null;
   }
 
   static const _noHost = ShellException(
@@ -166,6 +167,10 @@ class WebShellService extends ShellService {
         emitEvent(NavigateEvent(route.toDart));
         return true.toJS;
       }).toJS,
+    );
+    globalContext.setProperty(
+      EventsHandler.onBack.toJS,
+      (() => ShellService.popInApp().toJS).toJS,
     );
     globalContext.setProperty(
       EventsHandler.onSessionChanged.toJS,

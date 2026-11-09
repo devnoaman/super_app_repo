@@ -14,6 +14,10 @@ class EventsHandler {
   /// true when handled.
   static const String onNavigate = "onNavigate";
 
+  /// JS function the mini app registers; the host calls it on system back.
+  /// Returns true when the mini app popped something on its navigator.
+  static const String onBack = "onBack";
+
   /// JS function the mini app registers; the host calls it with an
   /// `OutboxItem` JSON string when one is sent or fails.
   static const String onOutboxChanged = "onOutboxChanged";

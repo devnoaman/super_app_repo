@@ -236,6 +236,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
 
   /// Close must leave the mini app even when the WebView still has history.
   bool _closing = false;
+  bool _backing = false;
 
   /// The mini app has been shown, so it is worth keeping alive.
   bool _shown = false;
@@ -321,10 +322,23 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     _pushConfig();
     _setVisible(true);
     _host.updateCanGoBack(await controller.canGoBack());
+    await _deliverLaunchRouteUntilHandled();
+  }
+
+  String? _deliveredRoute;
+
+  Future<void> _deliverLaunchRouteUntilHandled() async {
     final route = MiniAppDeepLink.normalizeRoute(widget.initialRoute);
-    if (route != null && !await _navigate(route)) {
-      BridgeDebugger.logError(widget.miniApp.name, 'route not handled', route);
+    if (route == null || _deliveredRoute == route) return;
+    for (var i = 0; i < 12; i++) {
+      if (!mounted) return;
+      if (await _navigate(route)) {
+        _deliveredRoute = route;
+        return;
+      }
+      await Future<void>.delayed(Duration(milliseconds: 80 * (i + 1)));
     }
+    BridgeDebugger.logError(widget.miniApp.name, 'route not handled', route);
   }
 
   /// Mini apps served by `flutter run` on this machine change on every
@@ -356,6 +370,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
   AppConfig get _config => widget.config.copyWith(
     isOnline: SuperAppConnectivity.isOnline.value,
     bottomSafeArea: _bottomInset,
+    launchRoute: MiniAppDeepLink.normalizeRoute(widget.initialRoute),
   );
 
   void _pushConfig() {
@@ -403,8 +418,12 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
 
   Uri _startUri() {
     final server = _bundleServer;
-    if (server == null) return Uri.parse(widget.miniApp.url);
-    return server.startUrl(widget.miniApp.url);
+    final url = server?.startUrl(widget.miniApp.url) ?? Uri.parse(widget.miniApp.url);
+    final params = Map<String, String>.from(url.queryParameters);
+    params['v'] = widget.miniApp.version;
+    final route = MiniAppDeepLink.normalizeRoute(widget.initialRoute);
+    if (route != null) params['wl'] = route;
+    return url.replace(queryParameters: params);
   }
 
   Future<WebResourceResponse?> _serveIntercepted(WebUri url) async {
@@ -452,7 +471,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     try {
       final handled = await controller.sendToMiniApp(
         source:
-            "typeof $fn === 'function' && $fn(${jsonEncode(route)}) === true",
+            '(function(route){return !!(typeof $fn==="function"&&$fn(route)===true);})(${jsonEncode(route)})',
       );
       return handled == true;
     } catch (e) {
@@ -465,7 +484,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _host.addListener(_signalReady);
+    _host.addListener(_onHostChanged);
     // The previous screen for this app parks its WebView in dispose, and
     // dispose runs after this initState. Taking now would miss it, start a
     // second page, and leave that page on the loading screen.
@@ -519,6 +538,13 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
   StreamSubscription<OutboxChange>? _outboxChanges;
   StreamSubscription<CallActionEvent>? _callActions;
 
+  void _onHostChanged() {
+    _signalReady();
+    if (_host.value.status is Verified) {
+      unawaited(_deliverLaunchRouteUntilHandled());
+    }
+  }
+
   void _signalReady() {
     if (!widget.background || _handedOff || _readySent) return;
     if (_host.value.status is! Verified) return;
@@ -562,13 +588,17 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     final parked = keepAlive
         ? KeepAliveRegistry.take(widget.miniApp, widget.config.userId)
         : null;
+    final deepLink = MiniAppDeepLink.normalizeRoute(widget.initialRoute);
     void apply() {
-      if (parked != null) {
+      if (parked != null && deepLink == null) {
         _warm = true;
         _keepAlive = parked.keepAlive;
         _isScrolled = parked.isScrolled;
         _applyLaunch(parked.bundleServer);
       } else if (keepAlive) {
+        if (parked != null) {
+          unawaited(KeepAliveRegistry.release(parked.keepAlive));
+        }
         _keepAlive ??= InAppWebViewKeepAlive();
       }
     }
@@ -578,7 +608,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     } else {
       apply();
     }
-    if (parked == null) _resolveLaunch();
+    if (!_warm) _resolveLaunch();
   }
 
   @override
@@ -590,14 +620,21 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     if (controller == null) return;
     // The incoming-call activity pauses every WebView. A page created while
     // that activity is up never runs its scripts, so the host stays on
-    // "Loading" after the user answers.
-    controller.resume().catchError((_) {});
+    // "Loading" after the user answers. resume() is only implemented on
+    // Android; on iOS it throws UnimplementedError before returning a Future.
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      controller.resume().catchError((_) {});
+    }
     if (_shown) _setVisible(true);
   }
 
   @override
   void didUpdateWidget(covariant MiniAppHostScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialRoute != widget.initialRoute) {
+      _deliveredRoute = null;
+      unawaited(_deliverLaunchRouteUntilHandled());
+    }
     if (oldWidget.config != widget.config) _pushConfig();
     final oldUser = oldWidget.config.userId;
     final newUser = widget.config.userId;
@@ -628,7 +665,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
 
   @override
   void dispose() {
-    _host.removeListener(_signalReady);
+    _host.removeListener(_onHostChanged);
     if (MiniAppHostScreen._open[widget.miniApp.id] == this) {
       MiniAppHostScreen._open.remove(widget.miniApp.id);
     }
@@ -776,10 +813,50 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
           showInfo: () => _showInfo(miniApp),
           reload: _reloadMiniApp,
           close: _exit,
+          back: () => unawaited(_goBackOrExit()),
         ),
       );
     }
     return _defaultAppBar(context, miniApp);
+  }
+
+  bool _jsTrue(dynamic value) {
+    if (value == true || value == 1) return true;
+    if (value is String) {
+      final text = value.trim().toLowerCase();
+      return text == 'true' || text == '"true"';
+    }
+    return false;
+  }
+
+  Future<bool> _popMiniApp() async {
+    final controller = _webViewController;
+    if (controller == null) return false;
+    const fn = EventsHandler.onBack;
+    try {
+      final handled = await controller.sendToMiniApp(
+        source:
+            '(function(){try{if(typeof $fn!=="function")return false;var r=$fn();return r===true||r===1||r==="true";}catch(e){return false;}})()',
+      );
+      return _jsTrue(handled);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _goBackOrExit() async {
+    if (_closing || _backing) return;
+    _backing = true;
+    try {
+      if (await _popMiniApp()) return;
+      if (_host.value.canGoBack) {
+        await _webViewController?.goBack();
+        return;
+      }
+      _exit();
+    } finally {
+      _backing = false;
+    }
   }
 
   void _exit() {
@@ -906,14 +983,10 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
       builder: (context, state, _) {
         final overlayStatus = _displayStatus(state.status);
         return PopScope(
-          canPop: widget.onExit == null && (_closing || !state.canGoBack),
+          canPop: widget.onExit == null && _closing,
           onPopInvokedWithResult: (bool didPop, result) async {
-            if (didPop) return;
-            if (!_closing && state.canGoBack) {
-              _webViewController?.goBack();
-              return;
-            }
-            if (widget.onExit != null) _exit();
+            if (didPop || _closing) return;
+            await _goBackOrExit();
           },
           child: Scaffold(
             key: _scaffoldKey,
