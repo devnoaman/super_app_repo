@@ -71,7 +71,8 @@ Future<void> _installPackFace(Directory bundle) async {
   debugPrint('offline font ready ${file.path}');
 }
 
-const _fontFetchScript = '''
+const _fontFetchScript =
+    '''
 (function () {
   var nativeFetch = window.fetch;
   if (!nativeFetch) return;
@@ -418,12 +419,13 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
 
   Uri _startUri() {
     final server = _bundleServer;
-    final url = server?.startUrl(widget.miniApp.url) ?? Uri.parse(widget.miniApp.url);
-    final params = Map<String, String>.from(url.queryParameters);
-    params['v'] = widget.miniApp.version;
+    final url =
+        server?.startUrl(widget.miniApp.url) ?? Uri.parse(widget.miniApp.url);
     final route = MiniAppDeepLink.normalizeRoute(widget.initialRoute);
-    if (route != null) params['wl'] = route;
-    return url.replace(queryParameters: params);
+    if (route == null) return url;
+    return url.replace(
+      queryParameters: {...url.queryParameters, 'wl': route},
+    );
   }
 
   Future<WebResourceResponse?> _serveIntercepted(WebUri url) async {
@@ -998,200 +1000,197 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
               children: [
                 // state.status == MiniAppStatus.verified
                 // ?
-                _webViewSafeArea(
-                  Opacity(
-                    // opacity: state.status == Verified() ? 1.0 : 0.0,
-                    opacity: 1,
-                    child: !_launchResolved
-                        ? const SizedBox.shrink()
-                        : InAppWebView(
-                            key: ValueKey(_webViewEpoch),
-                            keepAlive: _keepAlive,
-                            // onScrollChanged: (controller, x, y) {
-                            //   print('onScrollChanged: $x, $y');
-                            // },
-                            initialSettings: InAppWebViewSettings(
-                              // Lets the live URL tell WorkLane from a normal browser.
-                              applicationNameForUserAgent: 'WorkLaneSuperApp',
-                              javaScriptEnabled: true,
-                              isInspectable: BridgeDebugger.enabled,
-                              textZoom: 100,
-                              webViewAssetLoader: _bundleAssetLoader(),
-                              useShouldOverrideUrlLoading: true,
-                              // Route target=_blank / window.open to onCreateWindow.
-                              supportMultipleWindows: true,
-                              javaScriptCanOpenWindowsAutomatically: true,
-                              allowsInlineMediaPlayback: true,
-                              mediaPlaybackRequiresUserGesture: false,
-                              cacheMode: CacheMode.LOAD_NO_CACHE,
-                              resourceCustomSchemes:
-                                  _bundleServer?.origin.scheme ==
-                                      MiniAppBundleServer.scheme
-                                  ? const [MiniAppBundleServer.scheme]
-                                  : const [],
-                              useShouldInterceptRequest:
-                                  _bundleServer?.origin.scheme == 'https',
-                              javaScriptHandlersForMainFrameOnly: true,
-                              javaScriptHandlersOriginAllowList:
-                                  _bridgePolicy.patterns,
+                // _webViewSafeArea(
+
+                Opacity(
+                  // opacity: state.status == Verified() ? 1.0 : 0.0,
+                  opacity: 1,
+                  child: !_launchResolved
+                      ? const SizedBox.shrink()
+                      : InAppWebView(
+                          key: ValueKey(_webViewEpoch),
+                          keepAlive: _keepAlive,
+                          // onScrollChanged: (controller, x, y) {
+                          //   print('onScrollChanged: $x, $y');
+                          // },
+                          initialSettings: InAppWebViewSettings(
+                            // Lets the live URL tell WorkLane from a normal browser.
+                            applicationNameForUserAgent: 'WorkLaneSuperApp',
+                            javaScriptEnabled: true,
+                            isInspectable: BridgeDebugger.enabled,
+                            textZoom: 100,
+                            webViewAssetLoader: _bundleAssetLoader(),
+                            useShouldOverrideUrlLoading: true,
+                            // Route target=_blank / window.open to onCreateWindow.
+                            supportMultipleWindows: true,
+                            javaScriptCanOpenWindowsAutomatically: true,
+                            allowsInlineMediaPlayback: true,
+                            mediaPlaybackRequiresUserGesture: false,
+                            cacheMode: CacheMode.LOAD_NO_CACHE,
+                            resourceCustomSchemes:
+                                _bundleServer?.origin.scheme ==
+                                    MiniAppBundleServer.scheme
+                                ? const [MiniAppBundleServer.scheme]
+                                : const [],
+                            useShouldInterceptRequest:
+                                _bundleServer?.origin.scheme == 'https',
+                            javaScriptHandlersForMainFrameOnly: true,
+                            javaScriptHandlersOriginAllowList:
+                                _bridgePolicy.patterns,
+                          ),
+                          onLoadResourceWithCustomScheme:
+                              (controller, request) =>
+                                  _serveCustomScheme(request.url),
+                          shouldInterceptRequest: (controller, request) =>
+                              _serveIntercepted(request.url),
+                          // 1. INJECT THE JAVASCRIPT FIX
+                          initialUserScripts: UnmodifiableListView([
+                            ?_fontScript,
+                            ?_bundleFetchScript,
+                            if (kDebugMode) WebUserEvents.permissionsStandIn,
+                            WebUserEvents.hostMarker(
+                              hostId: SuperAppHost.id,
+                              launchRoute: MiniAppDeepLink.normalizeRoute(
+                                widget.initialRoute,
+                              ),
                             ),
-                            onLoadResourceWithCustomScheme:
-                                (controller, request) =>
-                                    _serveCustomScheme(request.url),
-                            shouldInterceptRequest: (controller, request) =>
-                                _serveIntercepted(request.url),
-                            // 1. INJECT THE JAVASCRIPT FIX
-                            initialUserScripts: UnmodifiableListView([
-                              ?_fontScript,
-                              ?_bundleFetchScript,
-                              if (kDebugMode) WebUserEvents.permissionsStandIn,
-                              WebUserEvents.hostMarker(
-                                hostId: SuperAppHost.id,
-                                launchRoute: MiniAppDeepLink.normalizeRoute(
-                                  widget.initialRoute,
-                                ),
+                            ...WebUserEvents.all,
+                            WebUserEvents.scrollTracking(
+                              sendDeltas: widget.onPageScrolled != null,
+                            ),
+                          ]),
+
+                          initialUrlRequest: _warm
+                              ? null
+                              : URLRequest(url: WebUri(_startUri().toString())),
+                          onConsoleMessage: (_, message) =>
+                              BridgeDebugger.logConsole(
+                                widget.miniApp.name,
+                                message,
                               ),
-                              ...WebUserEvents.all,
-                              WebUserEvents.scrollTracking(
-                                sendDeltas: widget.onPageScrolled != null,
+                          onPermissionRequest: (controller, request) =>
+                              WebViewMedia.decide(
+                                request: request,
+                                miniApp: widget.miniApp,
+                                config: _config,
+                                allowedOrigins: _bridgePolicy.origins,
                               ),
-                            ]),
+                          onWebViewCreated: (controller) {
+                            BridgeDebugger.attach(
+                              controller,
+                              widget.miniApp.name,
+                            );
+                            _webViewController = controller;
+                            _bridgePolicy.attach(controller);
 
-                            initialUrlRequest: _warm
-                                ? null
-                                : URLRequest(url: WebUri(_startUri().toString())),
-                            onConsoleMessage: (_, message) =>
-                                BridgeDebugger.logConsole(
-                                  widget.miniApp.name,
-                                  message,
-                                ),
-                            onPermissionRequest: (controller, request) =>
-                                WebViewMedia.decide(
-                                  request: request,
-                                  miniApp: widget.miniApp,
-                                  config: _config,
-                                  allowedOrigins: _bridgePolicy.origins,
-                                ),
-                            onWebViewCreated: (controller) {
-                              BridgeDebugger.attach(
-                                controller,
-                                widget.miniApp.name,
-                              );
-                              _webViewController = controller;
-                              _bridgePolicy.attach(controller);
-
+                            controller.addJavaScriptHandler(
+                              handlerName: 'setCallSpeaker',
+                              callback: (args) {
+                                final on =
+                                    args.isNotEmpty && args.first == true;
+                                unawaited(SuperAppCalls.setSpeaker(on));
+                              },
+                            );
+                            controller.addJavaScriptHandler(
+                              handlerName: EventsHandler.onScrollState,
+                              callback: (List<dynamic> args) =>
+                                  _setScrolled(args.firstOrNull == true),
+                            );
+                            if (widget.onPageScrolled != null) {
                               controller.addJavaScriptHandler(
-                                handlerName: 'setCallSpeaker',
-                                callback: (args) {
-                                  final on =
-                                      args.isNotEmpty && args.first == true;
-                                  unawaited(SuperAppCalls.setSpeaker(on));
-                                },
-                              );
-                              controller.addJavaScriptHandler(
-                                handlerName: EventsHandler.onScrollState,
-                                callback: (List<dynamic> args) =>
-                                    _setScrolled(args.firstOrNull == true),
-                              );
-                              if (widget.onPageScrolled != null) {
-                                controller.addJavaScriptHandler(
-                                  handlerName: EventsHandler.onScroll,
-                                  callback: (List<dynamic> args) {
-                                    if (args.isEmpty) return;
-                                    final data =
-                                        args[0] as Map<dynamic, dynamic>;
-                                    widget.onPageScrolled!(
-                                      (data['deltaX'] as num?)?.toDouble() ?? 0,
-                                      (data['deltaY'] as num?)?.toDouble() ?? 0,
-                                    );
-                                  },
-                                );
-                              }
-
-                              _host.initializeBridge(
-                                controller,
-                                () => _config,
-                              );
-                              if (_warm) _resumeWarm(controller);
-                            },
-                            onRenderProcessGone: (controller, detail) =>
-                                _onWebContentGone(controller),
-                            onWebContentProcessDidTerminate: (controller) =>
-                                _onWebContentGone(controller),
-                            shouldOverrideUrlLoading:
-                                (controller, action) async {
-                                  final uri = action.request.url;
-                                  if (uri == null ||
-                                      !action.isForMainFrame ||
-                                      !_initialLoadDone ||
-                                      !_linkPolicy.isExternal(uri)) {
-                                    return NavigationActionPolicy.ALLOW;
-                                  }
-                                  unawaited(_confirmAndOpenExternally(uri));
-                                  return NavigationActionPolicy.CANCEL;
-                                },
-                            onCreateWindow: (controller, action) async {
-                              final uri = action.request.url;
-                              if (uri == null || uri.toString().isEmpty) {
-                                return false;
-                              }
-                              if (_linkPolicy.isExternal(uri)) {
-                                unawaited(_confirmAndOpenExternally(uri));
-                              } else {
-                                await controller.loadUrl(
-                                  urlRequest: URLRequest(url: uri),
-                                );
-                              }
-                              return false;
-                            },
-                            onUpdateVisitedHistory:
-                                (controller, url, isReload) async {
-                                  final canGoBack = await controller
-                                      .canGoBack();
-                                  _host.updateCanGoBack(canGoBack);
-                                  // canWebViewGoBack = canGoBack;
-                                },
-                            onProgressChanged: (controller, progress) {
-                              if (_warm) return;
-                              _host.reportLoadProgress(progress);
-                            },
-                            onLoadStart: (controller, url) {
-                              if (_warm) return;
-                              _setScrolled(false);
-                              BridgeDebugger.logLoad(
-                                widget.miniApp.name,
-                                'load start',
-                                url,
-                              );
-                            },
-                            onLoadStop: (controller, url) {
-                              _initialLoadDone = true;
-                              if (!_warm) _host.markPageLoaded();
-                              BridgeDebugger.logLoad(
-                                widget.miniApp.name,
-                                'load stop',
-                                url,
-                              );
-                            },
-                            onReceivedError: (controller, request, error) {
-                              BridgeDebugger.logError(
-                                widget.miniApp.name,
-                                'load error ${error.type}',
-                                '${request.url} ${error.description}',
-                              );
-                              _host.loadFailed(error.description);
-                            },
-                            onReceivedHttpError:
-                                (controller, request, response) {
-                                  BridgeDebugger.logError(
-                                    widget.miniApp.name,
-                                    'HTTP ${response.statusCode}',
-                                    request.url,
+                                handlerName: EventsHandler.onScroll,
+                                callback: (List<dynamic> args) {
+                                  if (args.isEmpty) return;
+                                  final data = args[0] as Map<dynamic, dynamic>;
+                                  widget.onPageScrolled!(
+                                    (data['deltaX'] as num?)?.toDouble() ?? 0,
+                                    (data['deltaY'] as num?)?.toDouble() ?? 0,
                                   );
                                 },
-                          ),
-                  ),
+                              );
+                            }
+
+                            _host.initializeBridge(
+                              controller,
+                              () => _config,
+                            );
+                            if (_warm) _resumeWarm(controller);
+                          },
+                          onRenderProcessGone: (controller, detail) =>
+                              _onWebContentGone(controller),
+                          onWebContentProcessDidTerminate: (controller) =>
+                              _onWebContentGone(controller),
+                          shouldOverrideUrlLoading: (controller, action) async {
+                            final uri = action.request.url;
+                            if (uri == null ||
+                                !action.isForMainFrame ||
+                                !_initialLoadDone ||
+                                !_linkPolicy.isExternal(uri)) {
+                              return NavigationActionPolicy.ALLOW;
+                            }
+                            unawaited(_confirmAndOpenExternally(uri));
+                            return NavigationActionPolicy.CANCEL;
+                          },
+                          onCreateWindow: (controller, action) async {
+                            final uri = action.request.url;
+                            if (uri == null || uri.toString().isEmpty) {
+                              return false;
+                            }
+                            if (_linkPolicy.isExternal(uri)) {
+                              unawaited(_confirmAndOpenExternally(uri));
+                            } else {
+                              await controller.loadUrl(
+                                urlRequest: URLRequest(url: uri),
+                              );
+                            }
+                            return false;
+                          },
+                          onUpdateVisitedHistory:
+                              (controller, url, isReload) async {
+                                final canGoBack = await controller.canGoBack();
+                                _host.updateCanGoBack(canGoBack);
+                                // canWebViewGoBack = canGoBack;
+                              },
+                          onProgressChanged: (controller, progress) {
+                            if (_warm) return;
+                            _host.reportLoadProgress(progress);
+                          },
+                          onLoadStart: (controller, url) {
+                            if (_warm) return;
+                            _setScrolled(false);
+                            BridgeDebugger.logLoad(
+                              widget.miniApp.name,
+                              'load start',
+                              url,
+                            );
+                          },
+                          onLoadStop: (controller, url) {
+                            _initialLoadDone = true;
+                            if (!_warm) _host.markPageLoaded();
+                            BridgeDebugger.logLoad(
+                              widget.miniApp.name,
+                              'load stop',
+                              url,
+                            );
+                          },
+                          onReceivedError: (controller, request, error) {
+                            BridgeDebugger.logError(
+                              widget.miniApp.name,
+                              'load error ${error.type}',
+                              '${request.url} ${error.description}',
+                            );
+                            _host.loadFailed(error.description);
+                          },
+                          onReceivedHttpError: (controller, request, response) {
+                            BridgeDebugger.logError(
+                              widget.miniApp.name,
+                              'HTTP ${response.statusCode}',
+                              request.url,
+                            );
+                          },
+                        ),
                 ),
+                // ),
                 if (overlayStatus is! Verified)
                   Positioned.fill(
                     child: _buildStatusOverlay(
@@ -1220,16 +1219,10 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     );
   }
 
-  Widget _webViewSafeArea(Widget child) {
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return SafeArea(
-      top: widget.top,
-      bottom: widget.bottom,
-      left: rtl ? widget.end : widget.start,
-      right: rtl ? widget.start : widget.end,
-      child: child,
-    );
-  }
+  // Widget _webViewSafeArea(Widget child) {
+  //   final rtl = Directionality.of(context) == TextDirection.rtl;
+  //   return child;
+  // }
 
   MiniAppStatus _displayStatus(MiniAppStatus status) {
     final shown =
