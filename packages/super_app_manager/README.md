@@ -16,6 +16,7 @@ Mini apps talk to this package through `super_app_bridge`. Shared models live in
 - Offline zip install and live-origin capture
 - Keep-alive of closed WebViews, deep links, Home Screen shortcuts
 - `SuperAppManagerUi` to replace every sheet, dialog and overlay
+- CLI: `dart run super_app_manager packmini` to zip a Flutter web mini app for `MiniAppEntity.offline`
 
 ## Getting started
 
@@ -69,6 +70,38 @@ findProject(":super_app_manager")?.let { manager ->
 
 Skip it and `flutter build apk` fails with:
 `Dependency ':flutter_local_notifications' requires core library desugaring to be enabled for :app.`
+
+### Pack an offline bundle
+
+From the **host** (or any Flutter project that depends on this package), not
+from a mini app that only imports `super_app_bridge`. The command is
+`dart run …` — plain `dart super_app_manager` does nothing unless the package
+is globally activated.
+
+```sh
+dart run super_app_manager packmini path/to/mini_app
+dart run super_app_manager packmini path/to/mini_app build/mini_app_bundles \
+  --bundle-version 1.4.0 -- --no-tree-shake-icons
+dart run super_app_manager packmini path/to/mini_app --serve 8099
+```
+
+| | |
+|---|---|
+| `[mini_app_dir]` | Flutter app to build (default: current directory) |
+| `[out_dir]` | Where the zip is written (default: `build/mini_app_bundles`) |
+| `--bundle-version` | Catalog version (default: pubspec `version` + git short sha) |
+| `--serve [port]` | Serve `out_dir` afterwards (default port 8099) |
+| `--` | Extra `flutter build web` flags (`--no-tree-shake-icons`, `--wasm`, …) |
+
+Env aliases for the same flags: `VERSION`, `BUILD_ARGS`, `SERVE`.
+
+It runs `flutter build web --release --no-web-resources-cdn --base-href / --no-source-maps`
+(CanvasKit is bundled, so the zip starts with no network), zips `build/web` with
+`index.html` at the root, and prints SHA-256, catalog JSON, and
+`--dart-define=DEV_MINI_APP_BUNDLE_*` flags for the dev host.
+
+Paste the printed `"offline": {…}` onto the catalog entry and host the zip over
+https. Bump `version` on every release; the host only installs when it changes.
 
 ## Additional information
 

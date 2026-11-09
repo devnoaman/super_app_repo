@@ -18,7 +18,7 @@ melos:
       description: Rebuild the graphify knowledge graph and refresh the Obsidian vault.
     pack:mini:
       run: BUILD_ARGS=--no-tree-shake-icons bash tool/pack_mini_app.sh
-      description: Build a mini app into an offline bundle (zip + SHA-256) for MiniAppEntity.offline.
+      description: Wrapper around `dart run super_app_manager packmini` for apps/camera_mini_app. Consuming hosts should run that dart command directly.
     dev:host:
       run: bash tool/dev_mini_app.sh
       description: Serve a mini app locally and run the host with a "Dev mini app" card pointing at it.

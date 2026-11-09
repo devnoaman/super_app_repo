@@ -11,7 +11,7 @@ Reference for AI agents (and people) building a mini app for this Super App, or 
 - **Packages**
   - `packages/super_app_common`: shared contract. `Capabilities`, `ShellCapability`, `ShellEnvelope`, `ShellException` / `ShellErrorCode`, `ShellEvent`s, `AppConfig`, `EventsHandler` (wire names). No Flutter UI.
   - `packages/super_app_bridge`: what mini apps import. `getShellService()` returns `WebShellService` on web (bridge) or `MobileShellService` on iOS/Android (standalone, runs handlers in-process). Typed shortcuts live in `ShellOperations` (`lib/src/shell_operations.dart`).
-  - `packages/super_app_manager`: the host side. `MiniAppEntity` (catalog entry), `MiniAppHostScreen`, `CapabilityRegistry` + handlers, offline bundles, drafts, outbox, SSO, deep links, origin policy, overridable UI and strings. Host logout is `SuperAppHost.signOut(userId)`.
+  - `packages/super_app_manager`: the host side. `MiniAppEntity` (catalog entry), `MiniAppHostScreen`, `CapabilityRegistry` + handlers, offline bundles, drafts, outbox, SSO, deep links, origin policy, overridable UI and strings. Host logout is `SuperAppHost.signOut(userId)`. Pack a bundle from a host with `dart run super_app_manager packmini`.
 
 Data flow for a capability call:
 
@@ -57,17 +57,18 @@ A zip of the web build with `index.html` at its root, declared in the catalog:
 "offline": {"url": "https://cdn.example.com/events-1.4.0.zip", "version": "1.4.0", "sha256": "<hex sha-256 of the zip>"}
 ```
 
-Build it with the script, never by hand:
+Build it with the package CLI from the **host** (any project that depends on `super_app_manager`), never by hand. You need `dart run`; `dart super_app_manager …` is not a command unless the package is globally activated.
 
 ```sh
+dart run super_app_manager packmini [mini_app_dir] [out_dir]
+dart run super_app_manager packmini path/to/mini_app --bundle-version 1.4.0 -- --no-tree-shake-icons
+dart run super_app_manager packmini path/to/mini_app --serve 8099
+# in this repo only:
 melos run pack:mini
-# or
-tool/pack_mini_app.sh [mini_app_dir] [out_dir]        # defaults: apps/camera_mini_app build/mini_app_bundles
-VERSION=1.4.0 BUILD_ARGS=--no-tree-shake-icons tool/pack_mini_app.sh apps/camera_mini_app
-SERVE=8099 tool/pack_mini_app.sh                      # also serve out_dir for the dev host
+# or: tool/pack_mini_app.sh [mini_app_dir] [out_dir]   # wraps the same CLI
 ```
 
-The script runs `flutter build web --release --no-web-resources-cdn --base-href / --no-source-maps`, zips `build/web` deterministically (`zip -X`), and prints the SHA-256, the `offline` JSON and the `--dart-define`s for the dev host. `--no-web-resources-cdn` bundles CanvasKit, so the app starts with no network. `camera_mini_app` needs `BUILD_ARGS=--no-tree-shake-icons` because the iconsax font can't be subset.
+The command runs `flutter build web --release --no-web-resources-cdn --base-href / --no-source-maps`, zips `build/web` with `index.html` at the root, and prints the SHA-256, the `offline` JSON and the `--dart-define`s for the dev host. `--no-web-resources-cdn` bundles CanvasKit, so the app starts with no network. Extra Flutter flags go after `--`. Env aliases: `VERSION`, `BUILD_ARGS`, `SERVE`. `camera_mini_app` needs `--no-tree-shake-icons` because the iconsax font can't be subset. Flags: `packages/super_app_manager/README.md`.
 
 How the host serves it:
 
@@ -86,7 +87,7 @@ Bundle rules for mini app authors:
 
 ### WebAssembly builds
 
-Flutter web mini apps can be built with `--wasm`, for live hosting (`flutter build web --wasm`), bundles (`BUILD_ARGS="--no-tree-shake-icons --wasm" tool/pack_mini_app.sh`) or the dev server (`flutter run -d web-server --wasm`). `camera_mini_app` compiles cleanly, and the bridge (`dart:js_interop`, `package:web`) works under dart2wasm. `kIsWasm` tells you at runtime which build is running; `camera_mini_app` logs it and shows it on its settings screen.
+Flutter web mini apps can be built with `--wasm`, for live hosting (`flutter build web --wasm`), bundles (`dart run super_app_manager packmini path/to/mini_app -- --no-tree-shake-icons --wasm`) or the dev server (`flutter run -d web-server --wasm`). `camera_mini_app` compiles cleanly, and the bridge (`dart:js_interop`, `package:web`) works under dart2wasm. `kIsWasm` tells you at runtime which build is running; `camera_mini_app` logs it and shows it on its settings screen.
 
 A `--wasm` release build contains both a WebAssembly build (`dart2wasm` / `skwasm`) and a JavaScript fallback (`dart2js` / `canvaskit`). Flutter's loader (`flutter.js`) picks one per WebView:
 
@@ -129,7 +130,7 @@ HOST_DEVICE=<device id> melos run dev:host
 This serves the mini app with `flutter run -d web-server` (log `/tmp/miniapp-dev.log`, pid `/tmp/miniapp-dev.pid`) and runs the host with `--dart-define=DEV_MINI_APP_URL=http://localhost:<port>`. The host lists a **"Dev mini app"** (`id: dev-mini-app`) first, with every permission plus `authScopes: ['profile','phone']`. On Android, the URL stays `localhost` and the script forwards the port with `adb reverse` (the VS Code config does it in a pre-launch task). `10.0.2.2` or a LAN IP over http isn't a secure context, and `10.0.2.2` is too slow for debug builds. Android WebView has no `navigator.permissions`, so debug hosts inject a stand-in (debug mini apps otherwise crash before `main` in `geolocator_web`).
 
 - Hot reload the mini app: `kill -USR1 $(cat /tmp/miniapp-dev.pid)`. Hot restart: `-USR2`.
-- To test an offline bundle in the dev host, add the three defines `pack_mini_app.sh` prints: `DEV_MINI_APP_BUNDLE_URL`, `DEV_MINI_APP_BUNDLE_VERSION` and `DEV_MINI_APP_BUNDLE_SHA256`. Once a bundle is installed, the host prefers it over the dev URL, so repack or change the defines to see new code.
+- To test an offline bundle in the dev host, add the three defines `dart run super_app_manager packmini` prints: `DEV_MINI_APP_BUNDLE_URL`, `DEV_MINI_APP_BUNDLE_VERSION` and `DEV_MINI_APP_BUNDLE_SHA256`. Once a bundle is installed, the host prefers it over the dev URL, so repack or change the defines to see new code.
 - Debug builds log every bridge call and the mini app's console as `[miniapp:<name>]`. The WebView is inspectable from Safari (iOS) and `chrome://inspect` (Android).
 
 ### 2D. Standalone native
@@ -441,7 +442,7 @@ For a capability specific to one super app or mini app (no package changes): sha
 - Don't store user data in WebView `localStorage` for anything that matters. Use drafts. WebView storage can be evicted on iOS and differs between modes.
 - Don't put secrets in a mini app. Its JavaScript is public; that's why the API key was deprecated.
 - Don't use `AppConfig.exchangeToken` in new code. Use `authorize` / `getAccessToken`.
-- Offline bundles must start without the network: bundle CanvasKit (the pack script does this) and ship fonts for non-Latin scripts.
+- Offline bundles must start without the network: bundle CanvasKit (`dart run super_app_manager packmini` does this) and ship fonts for non-Latin scripts.
 - Bump the bundle `version` on every release. The SHA-256 must match the uploaded zip exactly; repack instead of editing the zip.
 - Deep-link routes are untrusted input. Validate query parameters before acting on them.
 - A mini app may be closed and reopened without reloading (keep-alive). Do the start-up work once, pause background work on `onVisibilityChanged(false)`, and handle `onNavigate` for reopens. Don't assume a reopen starts at `launchRoute`.
@@ -470,4 +471,5 @@ For a capability specific to one super app or mini app (no package changes): sha
 | Deep links | `packages/super_app_manager/lib/src/deep_links/mini_app_deep_link.dart`, `apps/super_app_mobile/lib/features/deep_links/deep_link_handler.dart` |
 | Example mini app | `apps/camera_mini_app/lib/main.dart` |
 | Demo catalog | `apps/super_app_mobile/lib/features/home/domain/repositories/i_home_repository.dart` |
-| Scripts | `tool/pack_mini_app.sh`, `tool/dev_mini_app.sh` |
+| Pack CLI | `packages/super_app_manager/bin/super_app_manager.dart` (`dart run super_app_manager packmini`) |
+| Scripts | `tool/pack_mini_app.sh` (wraps the CLI), `tool/dev_mini_app.sh` |

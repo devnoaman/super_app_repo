@@ -8,6 +8,9 @@ resolution: workspace
 environment:
   sdk: ^3.9.0
 
+executables:
+  super_app_manager: super_app_manager
+
 
 dependencies:
   flutter:

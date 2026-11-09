@@ -223,6 +223,19 @@ The script turns on `coreLibraryDesugaring`, Multidex, and `desugar_jdk_libs` wh
 If you skip this, `flutter build apk` fails with:
 `Dependency ':flutter_local_notifications' requires core library desugaring to be enabled for :app.`
 
+### Step 6: Pack an offline bundle
+
+From the **host** (it already depends on `super_app_manager`). You need `dart run`;
+`dart super_app_manager …` is not a command unless the package is globally activated.
+
+```sh
+dart run super_app_manager packmini path/to/my_new_mini_app
+```
+
+That prints the catalog `"offline"` JSON and SHA-256. Put the zip on https and
+copy the JSON onto the mini app's catalog entry. Extra Flutter flags go after `--`
+(`--no-tree-shake-icons`, `--wasm`). Full flags: [`packages/super_app_manager/README.md`](packages/super_app_manager/README.md#pack-an-offline-bundle).
+
 ---
 
 ## 🧩 Adding a Capability
@@ -469,9 +482,19 @@ Give the catalog entry an `offline` bundle — a zip of the web build with `inde
 "offline": {"url": "https://cdn.example.com/events-1.4.0.zip", "version": "1.4.0", "sha256": "635f7b…"}
 ```
 
-Build one with `melos run pack:mini` (or `tool/pack_mini_app.sh [mini_app_dir] [out_dir]`). It runs `flutter build web --no-web-resources-cdn` (so CanvasKit is bundled, not fetched from a CDN), zips it, and prints the SHA-256 plus the entry above. `BUILD_ARGS=--no-tree-shake-icons` is needed for `camera_mini_app`.
+Build one from the host (or any project that depends on `super_app_manager`):
 
-**WebAssembly**: add `--wasm` to `BUILD_ARGS`. The bundle then contains a WebAssembly build and a JavaScript fallback. Android WebViews with Chrome 119 or newer should run WebAssembly (the test emulator has Chrome 113, which falls back to JavaScript). iOS runs JavaScript unless the mini app opts WebKit in with `wasmAllowList: {webkit: true}` in a custom `web/flutter_bootstrap.js`; that's tested on iOS 26.5. Don't use `flutter run --wasm` with the default bootstrap: its debug build has no JavaScript fallback, so iOS and older Android WebViews fail to load it. Details are in [`docs/MINI_APP_AI_CONTEXT.md`](docs/MINI_APP_AI_CONTEXT.md#webassembly-builds).
+```sh
+dart run super_app_manager packmini path/to/mini_app
+dart run super_app_manager packmini path/to/mini_app -- --no-tree-shake-icons
+dart run super_app_manager packmini path/to/mini_app --serve 8099
+```
+
+The command is `dart run super_app_manager packmini`. It runs `flutter build web --no-web-resources-cdn` (CanvasKit is bundled, not fetched from a CDN), zips `build/web` with `index.html` at the root, and prints the SHA-256 plus the entry above. `--bundle-version` overrides the default (pubspec version + git short sha). Extra Flutter flags go after `--`. Env aliases: `VERSION`, `BUILD_ARGS`, `SERVE`.
+
+In this repo, `melos run pack:mini` (or `tool/pack_mini_app.sh`) wraps the same CLI for `apps/camera_mini_app`. That mini app needs `--no-tree-shake-icons` because the iconsax font can't be subset.
+
+**WebAssembly**: pass `--wasm` after `--` (or set `BUILD_ARGS=--wasm`). The bundle then contains a WebAssembly build and a JavaScript fallback. Android WebViews with Chrome 119 or newer should run WebAssembly (the test emulator has Chrome 113, which falls back to JavaScript). iOS runs JavaScript unless the mini app opts WebKit in with `wasmAllowList: {webkit: true}` in a custom `web/flutter_bootstrap.js`; that's tested on iOS 26.5. Don't use `flutter run --wasm` with the default bootstrap: its debug build has no JavaScript fallback, so iOS and older Android WebViews fail to load it. Details are in [`docs/MINI_APP_AI_CONTEXT.md`](docs/MINI_APP_AI_CONTEXT.md#webassembly-builds).
 
 What the host does when the mini app opens:
 
@@ -814,3 +837,4 @@ This repo is configured as a Melos workspace.
 - **Link Dependencies**: `melos bootstrap` (Links all local packages).
 - **Format All**: `melos run format`.
 - **Analyze All**: `melos run analyze`.
+- **Pack mini app**: `melos run pack:mini` — wrapper around `dart run super_app_manager packmini` for `apps/camera_mini_app`. In a consuming host, run the `dart run` command directly.

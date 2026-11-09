@@ -1,5 +1,7 @@
 ## Unreleased
 
+* CLI: `dart run super_app_manager packmini` builds an offline zip from any
+  project that depends on this package (replaces copying `tool/pack_mini_app.sh`).
 * Incoming lock-screen ringing: CallKit + PushKit (iOS) and ConnectionService +
   full-screen incoming UI (Android). Mini apps call `reportIncomingCall` /
   `takePendingCall` / `callActions`; the host starts `SuperAppCalls` and
