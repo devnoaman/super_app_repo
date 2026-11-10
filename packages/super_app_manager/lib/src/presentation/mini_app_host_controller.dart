@@ -122,7 +122,7 @@ class MiniAppHostController extends ValueNotifier<MiniAppHostState> {
   }
 
   void updateCanGoBack(bool canGoBack) {
-    if (_disposed) return;
+    if (_disposed || value.canGoBack == canGoBack) return;
     value = value.copyWith(canGoBack: canGoBack);
   }
 

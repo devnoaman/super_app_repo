@@ -473,9 +473,9 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     try {
       final handled = await controller.sendToMiniApp(
         source:
-            '(function(route){return !!(typeof $fn==="function"&&$fn(route)===true);})(${jsonEncode(route)})',
+            '(function(route){try{if(typeof $fn!=="function")return false;$fn(route);return true;}catch(e){return false;}})(${jsonEncode(route)})',
       );
-      return handled == true;
+      return _jsTrue(handled);
     } catch (e) {
       BridgeDebugger.logError(widget.miniApp.name, 'navigate failed', e);
       return false;
@@ -540,11 +540,13 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
   StreamSubscription<OutboxChange>? _outboxChanges;
   StreamSubscription<CallActionEvent>? _callActions;
 
+  bool _launchDeliveredOnVerify = false;
+
   void _onHostChanged() {
     _signalReady();
-    if (_host.value.status is Verified) {
-      unawaited(_deliverLaunchRouteUntilHandled());
-    }
+    if (_host.value.status is! Verified || _launchDeliveredOnVerify) return;
+    _launchDeliveredOnVerify = true;
+    unawaited(_deliverLaunchRouteUntilHandled());
   }
 
   void _signalReady() {
@@ -1179,6 +1181,12 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
                               'load error ${error.type}',
                               '${request.url} ${error.description}',
                             );
+                            // Flutter web (CanvasKit, fonts) often 404s a
+                            // subresource on the first open. Retry then works
+                            // because those files are cached. Only the document
+                            // failing should fail the mini app.
+                            if (request.isForMainFrame == false) return;
+                            if (_host.value.status is Verified) return;
                             _host.loadFailed(error.description);
                           },
                           onReceivedHttpError: (controller, request, response) {
