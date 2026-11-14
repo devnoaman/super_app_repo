@@ -88,6 +88,27 @@ class CallActionEvent extends ShellEvent {
   }
 }
 
+/// Something the host passes on to the mini app, such as a realtime push
+/// from the server. [topic] names it (`changed` when a record the mini app
+/// may show was created or updated); [data] is free-form JSON.
+class HostMessageEvent extends ShellEvent {
+  const HostMessageEvent(this.topic, [this.data = const {}]);
+
+  final String topic;
+  final Map<String, Object?> data;
+
+  Map<String, Object?> toJson() => {'topic': topic, 'data': data};
+
+  factory HostMessageEvent.fromJson(Object? json) {
+    final map = Map<String, Object?>.from(json as Map);
+    final data = map['data'];
+    return HostMessageEvent(
+      '${map['topic'] ?? ''}',
+      data is Map ? Map<String, Object?>.from(data) : const {},
+    );
+  }
+}
+
 /// Event for when a non-fatal error occurs in the bridge.
 class ShellErrorEvent extends ShellEvent {
   final String message;

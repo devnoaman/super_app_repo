@@ -229,6 +229,22 @@ extension ShellOperations on ShellService {
       .where((e) => e is SessionChangedEvent)
       .map((e) => (e as SessionChangedEvent).userId);
 
+  /// Whether this mini app's notifications play a sound: its own switch and
+  /// the host's. Notifications arrive either way.
+  Future<NotificationSound> notificationSound() =>
+      invoke(Capabilities.getNotificationSound, null);
+
+  /// Turns this mini app's notification sounds on or off. The host's own
+  /// switch still mutes every app.
+  Future<NotificationSound> setNotificationSound(bool enabled) =>
+      invoke(Capabilities.setNotificationSound, enabled);
+
+  /// Messages the host passes on, such as realtime pushes from the server.
+  /// Give [topic] to receive only that one, e.g. `hostMessages('changed')`.
+  Stream<HostMessageEvent> hostMessages([String? topic]) => events
+      .where((e) => e is HostMessageEvent && (topic == null || e.topic == topic))
+      .map((e) => e as HostMessageEvent);
+
   /// False when the host closed the mini app but keeps it running, true
   /// when it is reopened.
   Stream<bool> get visibilityChanges => events

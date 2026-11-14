@@ -8,6 +8,7 @@ import 'drafts.dart';
 import 'forms.dart';
 import 'outbox.dart';
 import 'shell_capability.dart';
+import 'sounds.dart';
 
 /// Where [Capabilities.pickImage] takes the image from.
 enum ImagePickSource { gallery, camera }
@@ -409,6 +410,34 @@ abstract final class Capabilities {
     decodeResult: PrintFormResult.fromJson,
   );
 
+  /// This mini app's notification sound setting, and the host's. Needs no
+  /// permission: a mini app can only read and change its own.
+  static final getNotificationSound = ShellCapability<void, NotificationSound>(
+    name: 'getNotificationSound',
+    permission: noPermission,
+    encodeRequest: (_) => null,
+    decodeRequest: _ignore,
+    encodeResult: (r) => r.toJson(),
+    decodeResult: NotificationSound.fromJson,
+    nullResultIsCancel: false,
+  );
+
+  /// Turns this mini app's notification sounds on or off. Notifications
+  /// still arrive; only their sound changes. Needs no permission.
+  static final setNotificationSound = ShellCapability<bool, NotificationSound>(
+    name: 'setNotificationSound',
+    permission: noPermission,
+    encodeRequest: (enabled) => {'enabled': enabled},
+    decodeRequest: (json) => (json as Map)['enabled'] != false,
+    encodeResult: (r) => r.toJson(),
+    decodeResult: NotificationSound.fromJson,
+    nullResultIsCancel: false,
+  );
+
+  /// The [ShellCapability.permission] of capabilities every mini app may
+  /// call without declaring anything.
+  static const noPermission = '';
+
   static final List<ShellCapability<dynamic, dynamic>> all = [
     pickImage,
     scanQr,
@@ -437,5 +466,7 @@ abstract final class Capabilities {
     updateCall,
     takePendingCall,
     printForm,
+    getNotificationSound,
+    setNotificationSound,
   ];
 }

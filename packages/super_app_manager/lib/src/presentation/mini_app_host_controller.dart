@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:super_app_common/models/app_config.dart';
@@ -53,6 +55,12 @@ class MiniAppHostController extends ValueNotifier<MiniAppHostState> {
   final MiniAppEntity miniApp;
   final IMiniAppBridgeRepository _bridge;
   bool _disposed = false;
+  Timer? _handshakeWait;
+
+  /// How long a loaded page may stay silent before it is shown anyway. A
+  /// mini app built without the bridge never calls it, and would otherwise
+  /// sit on the loading cover forever.
+  static Duration handshakeTimeout = const Duration(seconds: 8);
 
   void initializeBridge(
     InAppWebViewController controller,
@@ -83,6 +91,7 @@ class MiniAppHostController extends ValueNotifier<MiniAppHostState> {
 
   void showLoading() {
     if (_disposed) return;
+    _handshakeWait?.cancel();
     value = value.copyWith(
       status: Loading(),
       canGoBack: false,
@@ -99,16 +108,40 @@ class MiniAppHostController extends ValueNotifier<MiniAppHostState> {
     final next = percent.clamp(0, 100) / 100;
     final loaded = value.pageLoaded || percent >= 100;
     if (next <= value.loadProgress && loaded == value.pageLoaded) return;
+    final justLoaded = loaded && !value.pageLoaded;
     value = value.copyWith(
       loadProgress: next > value.loadProgress ? next : null,
       pageLoaded: loaded,
     );
+    // Progress can reach 100 before onLoadStop, which then finds the page
+    // already loaded; start the wait here too.
+    if (justLoaded) _waitForHandshake();
   }
 
   /// The document finished. The mini app engine may still be starting.
   void markPageLoaded() {
     if (_disposed || value.pageLoaded) return;
     value = value.copyWith(pageLoaded: true);
+    _waitForHandshake();
+  }
+
+  void _waitForHandshake() {
+    _handshakeWait?.cancel();
+    final apiKey = miniApp.apiKey;
+    if (apiKey != null && apiKey.isNotEmpty) return;
+    _handshakeWait = Timer(handshakeTimeout, () {
+      if (_disposed || value.status is! Loading) return;
+      BridgeDebugger.logLoad(
+        miniApp.name,
+        'no bridge call after ${handshakeTimeout.inSeconds}s; showing the page',
+      );
+      debugPrint(
+        '[super_app_manager] ${miniApp.name} loaded but never called the shell '
+        'bridge. Showing it anyway; build it with super_app_bridge so it gets '
+        'its configuration, sign-in and capabilities.',
+      );
+      value = value.copyWith(status: Verified());
+    });
   }
 
   void refuse(UnauthorizedReason reason) {
@@ -129,6 +162,7 @@ class MiniAppHostController extends ValueNotifier<MiniAppHostState> {
   @override
   void dispose() {
     _disposed = true;
+    _handshakeWait?.cancel();
     super.dispose();
   }
 }

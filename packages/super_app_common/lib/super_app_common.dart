@@ -9,3 +9,4 @@ export './capabilities/forms.dart';
 export './capabilities/outbox.dart';
 export './capabilities/alarms.dart';
 export './capabilities/calls.dart';
+export './capabilities/sounds.dart';

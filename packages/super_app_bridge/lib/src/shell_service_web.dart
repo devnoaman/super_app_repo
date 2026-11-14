@@ -194,6 +194,16 @@ class WebShellService extends ShellService {
         }
       }).toJS,
     );
+    globalContext.setProperty(
+      EventsHandler.onHostMessage.toJS,
+      ((JSString json) {
+        try {
+          emitEvent(HostMessageEvent.fromJson(jsonDecode(json.toDart)));
+        } catch (e) {
+          emitEvent(ShellErrorEvent("Failed to parse host message", e));
+        }
+      }).toJS,
+    );
     debugPrint("ShellService: JS handlers registered.");
   }
 

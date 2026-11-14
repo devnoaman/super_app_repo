@@ -1,5 +1,19 @@
 ## Unreleased
 
+* A page that loads but never calls the shell bridge (a mini app built
+  without `super_app_bridge`) is shown after
+  `MiniAppHostController.handshakeTimeout` (8 s) instead of staying on the
+  "Preparing environment" cover. A warning names the app. Apps that still
+  send an API key keep waiting for `verifyApiKey`.
+* Notification sounds: `SuperAppSounds` keeps the host's switch (mutes the host
+  and every mini app) and one per mini app (mutes that app only). Mini apps
+  read and set their own with `notificationSound()` / `setNotificationSound()`
+  (no permission needed). Alarms and the new `SuperAppAlarms.notify` banner
+  follow both; muted notifications still arrive, silently.
+* Host messages: `SuperAppMessages.send(miniAppId, topic, data)` passes
+  something the host learned (such as a realtime push from its server) to that
+  mini app while it is open. Mini apps receive it as
+  `shell.hostMessages(topic)` (`HostMessageEvent`, JS handler `onHostMessage`).
 * Printable forms: `printForm` capability (`forms` permission). `SuperAppForms`
   keeps the host's templates and variables for offline use (`fetcher`, `sync`);
   `PrintFormHandler` fills a template, renders the PDF on the device and

@@ -4,6 +4,7 @@ import 'auth_handlers.dart';
 import 'call_session_handler.dart';
 import 'drafts_handlers.dart';
 import 'launch_uri_handler.dart';
+import 'notification_sound_handlers.dart';
 import 'outbox_handlers.dart';
 import 'pick_image_handler.dart';
 import 'pick_location_handler.dart';
@@ -41,4 +42,6 @@ List<CapabilityHandler<dynamic, dynamic>> defaultCapabilityHandlers() => [
   const UpdateCallHandler(),
   const TakePendingCallHandler(),
   const PrintFormHandler(),
+  const GetNotificationSoundHandler(),
+  const SetNotificationSoundHandler(),
 ];

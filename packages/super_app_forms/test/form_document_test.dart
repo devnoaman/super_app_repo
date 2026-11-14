@@ -24,6 +24,11 @@ void main() {
     );
     expect(doc.html, startsWith('<!DOCTYPE html><html lang="ar" dir="rtl">'));
     expect(doc.html, contains('@page{size:210mm 148mm;margin:0}'));
+    expect(
+      doc.html,
+      contains('@media screen{html{width:210mm}body{padding:10mm}}'),
+    );
+    expect(doc.html, isNot(contains('viewport')));
     expect(doc.html, contains(FormDocument.contentSecurityPolicy));
     expect(doc.html, contains('<title>Leave &lt;request&gt;</title>'));
     expect(doc.html, contains('<body><h1>Taha</h1></body>'));

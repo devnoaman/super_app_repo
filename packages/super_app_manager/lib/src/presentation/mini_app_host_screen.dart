@@ -19,6 +19,7 @@ import 'package:super_app_manager/src/host/super_app_host.dart';
 import 'package:super_app_manager/src/keep_alive/super_app_keep_alive.dart';
 import 'package:super_app_manager/src/media/super_app_call_session.dart';
 import 'package:super_app_manager/src/media/super_app_calls.dart';
+import 'package:super_app_manager/src/messages/super_app_messages.dart';
 import 'package:super_app_manager/src/media/webview_media.dart';
 import 'package:super_app_manager/src/models/mini_app_status.dart';
 import 'package:super_app_manager/src/offline/mini_app_bundle_server.dart';
@@ -458,6 +459,14 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     );
   }
 
+  void _pushHostMessage(HostMessage message) {
+    const fn = EventsHandler.onHostMessage;
+    final payload = jsonEncode(jsonEncode(message.event.toJson()));
+    _webViewController?.sendToMiniApp(
+      source: "typeof $fn === 'function' && $fn($payload)",
+    );
+  }
+
   void _pushCallAction(CallActionEvent event) {
     const fn = EventsHandler.onCallAction;
     final payload = jsonEncode(jsonEncode(event.toJson()));
@@ -535,10 +544,14 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     _callActions = SuperAppCalls.actions
         .where((e) => e.call.miniAppId == widget.miniApp.id)
         .listen(_pushCallAction);
+    _hostMessages = SuperAppMessages.messages
+        .where((m) => m.miniAppId == widget.miniApp.id)
+        .listen(_pushHostMessage);
   }
 
   StreamSubscription<OutboxChange>? _outboxChanges;
   StreamSubscription<CallActionEvent>? _callActions;
+  StreamSubscription<HostMessage>? _hostMessages;
 
   bool _launchDeliveredOnVerify = false;
 
@@ -682,6 +695,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
       SuperAppConnectivity.isOnline.removeListener(_pushConfig);
       _outboxChanges?.cancel();
       _callActions?.cancel();
+      _hostMessages?.cancel();
       _host.dispose();
       HostUiGate.notify();
       super.dispose();
@@ -693,6 +707,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
       SuperAppConnectivity.isOnline.removeListener(_pushConfig);
       _outboxChanges?.cancel();
       _callActions?.cancel();
+      _hostMessages?.cancel();
       _host.dispose();
       HostUiGate.notify();
       super.dispose();
@@ -724,6 +739,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     SuperAppConnectivity.isOnline.removeListener(_pushConfig);
     _outboxChanges?.cancel();
     _callActions?.cancel();
+    _hostMessages?.cancel();
     _host.dispose();
     HostUiGate.notify();
     super.dispose();

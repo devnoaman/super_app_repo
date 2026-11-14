@@ -39,6 +39,9 @@ export './src/alarms/alarm_scheduler.dart';
 export './src/alarms/super_app_alarms.dart';
 export './src/media/super_app_call_session.dart';
 export './src/media/super_app_calls.dart';
+export './src/messages/super_app_messages.dart';
+export './src/sounds/super_app_sounds.dart';
+export 'package:super_app_common/capabilities/sounds.dart';
 export './src/media/call_platform.dart'
     show CallsPlatform, InMemoryCallsPlatform;
 export './src/shortcuts/shortcut_pinner.dart';

@@ -34,6 +34,12 @@ class EventsHandler {
   /// `CallActionEvent` JSON string when CallKit / ConnectionService
   /// answers, declines, or ends a call for this mini app.
   static const String onCallAction = "onCallAction";
+
+  /// JS function the mini app registers; the host calls it with a
+  /// `HostMessageEvent` JSON string, `{topic, data}`, to pass on something it
+  /// learned (for example a realtime push from the server that a request the
+  /// mini app shows has changed).
+  static const String onHostMessage = "onHostMessage";
   static const String verifyApiKey = "verifyApiKey";
 
   /// Single entry point for every capability (see `Capabilities`).
