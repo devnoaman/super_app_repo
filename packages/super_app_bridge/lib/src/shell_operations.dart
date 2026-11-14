@@ -45,6 +45,34 @@ extension ShellOperations on ShellService {
   /// Returns whether the URI was opened.
   Future<bool> openUri(Uri uri) => invoke(Capabilities.launchUri, uri);
 
+  /// Fills this mini app's form template [form] with [data] and previews,
+  /// prints, shares or returns it (`PrintFormAction`). The host renders it
+  /// on the device, so it works offline once the host has synced its forms.
+  /// Needs the `forms` permission.
+  ///
+  /// ```dart
+  /// await shell.printForm('leave-request', data: {
+  ///   'employee_name': leave.employeeName,
+  ///   'leave_type': leave.typeCode,
+  /// });
+  /// ```
+  Future<PrintFormResult> printForm(
+    String form, {
+    Map<String, Object?> data = const {},
+    PrintFormAction action = PrintFormAction.preview,
+    String? fileName,
+    String? language,
+  }) => invoke(
+    Capabilities.printForm,
+    PrintFormRequest(
+      form: form,
+      data: data,
+      action: action,
+      fileName: fileName,
+      language: language,
+    ),
+  );
+
   /// Drafts of one feature of this mini app, e.g. `shell.drafts('booking')`.
   /// Stored by the host, per signed-in user. Needs the `drafts` permission.
   DraftStore drafts(String service) => DraftStore(this, service);

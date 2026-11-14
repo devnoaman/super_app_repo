@@ -167,7 +167,7 @@ final shellServiceProvider = Provider<ShellService>((_) => ShellService.instance
 
 In tests, swap it with `ShellService.instance = FakeShell();`.
 
-The mini app must declare each capability's permission (`camera`, `scan`, `location`, `fileSave`, `share`, `uri`, `drafts`, `outbox`, `auth`, `alarm`, `microphone`) in its `MiniAppEntity.requiredPermissions`, otherwise the host answers `permissionDenied`. Device capabilities also ask the user the first time (`SuperAppPermissions.consent`); `auth` has its own consent sheet. `required_version` is enforced against the catalog `version` — an older listing is blocked with `UnauthorizedReason.version`.
+The mini app must declare each capability's permission (`camera`, `scan`, `location`, `fileSave`, `share`, `uri`, `drafts`, `outbox`, `auth`, `alarm`, `microphone`, `forms`) in its `MiniAppEntity.requiredPermissions`, otherwise the host answers `permissionDenied`. Device capabilities also ask the user the first time (`SuperAppPermissions.consent`); `auth` has its own consent sheet. `required_version` is enforced against the catalog `version` — an older listing is blocked with `UnauthorizedReason.version`.
 
 The old `requestCamera()` / `events` style still works but is deprecated.
 
@@ -430,6 +430,41 @@ The **host** pins a mini app to the phone Home Screen. Mini apps do not talk to 
 - **macOS:** unsupported (no Home Screen). Native pin code lives in `super_app_manager` as a Flutter plugin (`android/` `ios/` `macos/`), not in the host app.
 
 The shortcut opens `superapp://s/<miniAppId>` (`MiniAppDeepLink.shortcutHost`, never a mini-app route — those use host `m`). A cold start skips Super App Home and shows `LoadingMiniAppScreen` (logo and color), then `MiniAppHostScreen` full screen. Close / system back returns to Super App Home. Call `SuperAppShortcuts.start()` in the host's `main` (next to `SuperAppAlarms.start()`).
+
+## 🖨 Printable forms
+
+Mini apps can print documents (a leave request, a purchase order, a receipt) from templates a manager designs as HTML. The **host** fills the template, turns it into a PDF on the device and previews, prints or shares it, so printing works offline once the host has synced.
+
+```dart
+// Mini app (needs the `forms` permission)
+final result = await shell.printForm('leave-request', data: {
+  'employee_name': leave.employeeName,
+  'leave_type': leave.typeCode,          // {{check leave_type "annual"}} → ☑
+  'start_date': '2026-11-10',
+});
+// action: PrintFormAction.preview (default) | print | share | pdf (returns result.pdf)
+```
+
+Templates use `{{field}}` for the mini app's data, `{{@name}}` for **variables** a manager keeps once for every form (`{{@company_name}}`, `{{@logo}}` — an image variable prints as `<img>`, or as its data URL inside `src="…"`), and `{{check}}`, `{{#if}}`, `{{#each}}` helpers. Every document blocks scripts and network access. Full syntax, the library JSON your backend serves, and the `FormTemplateEditor` widget for admin apps: [`packages/super_app_forms/README.md`](packages/super_app_forms/README.md).
+
+Host setup:
+
+```dart
+// main(): how to download the library from your backend
+SuperAppForms.fetcher = ({required miniAppIds, revision}) async {
+  final response = await api.get('/forms/library', query: {
+    'miniAppIds': miniAppIds.join(','),
+    if (revision != null) 'revision': revision,
+  });
+  if (response.statusCode == 304) return const FormLibraryFetch.unchanged();
+  return FormLibraryFetch.updated(FormLibrary.fromJson(response.data));
+};
+
+// after loading the catalog: keep the forms of the mini apps this user can open
+unawaited(SuperAppForms.sync(catalog.map((app) => app.id)));
+```
+
+A mini app only ever prints **its own** templates: the handler looks them up by the host-verified caller, not by anything in the request. A template that isn't stored yet is fetched once on demand when online. Replace the preview with `SuperAppManagerUi(formPreview: ...)`. Templates are host-wide, not per user, so `SuperAppHost.signOut` keeps them; call `SuperAppForms.clear()` to drop them.
 
 ## 📝 Drafts
 

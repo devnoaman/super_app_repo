@@ -4,9 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:super_app_common/super_app_common.dart';
+import 'package:super_app_forms/pdf.dart' show FormPdf, FormTemplate;
 
 import '../components/check_qr_view.dart';
 import '../components/file_save_screen.dart';
+import '../components/form_preview_screen.dart';
 import '../components/get_current_location.dart';
 import '../l10n/super_app_manager_strings.dart';
 import '../mini_app_entity/mini_app_entity.dart';
@@ -96,6 +98,24 @@ class SaveFileDetails {
       saveToAppFiles(fileName ?? suggestedFileName, bytes);
 }
 
+/// A mini app printed a form with `PrintFormAction.preview`.
+class FormPreviewDetails {
+  const FormPreviewDetails({
+    required this.miniApp,
+    required this.template,
+    required this.fileName,
+    required this.pdf,
+  });
+
+  /// Null when running standalone (outside the Super App).
+  final MiniAppEntity? miniApp;
+  final FormTemplate template;
+  final String fileName;
+
+  /// The filled form.
+  final Uint8List pdf;
+}
+
 enum MiniAppReportKind { loadFailed, unauthorized }
 
 /// The user tapped "Send report" on the error or unauthorized screen.
@@ -170,6 +190,10 @@ typedef SaveFilePrompt =
 typedef ScanQrPrompt = Future<String?> Function(BuildContext context);
 typedef PickLocationPrompt = Future<GeoPoint?> Function(BuildContext context);
 
+/// Shows a printed form. Completes when the user leaves the preview.
+typedef FormPreviewPrompt =
+    Future<void> Function(BuildContext context, FormPreviewDetails details);
+
 /// Resolve `true` to allow; the choice is remembered per user and mini app.
 typedef AuthConsentPrompt =
     Future<bool> Function(BuildContext context, AuthConsentDetails details);
@@ -217,6 +241,7 @@ class SuperAppManagerUi {
     this.permissionConsent,
     this.miniAppInfo,
     this.sendReport,
+    this.formPreview,
   });
 
   /// Return null for no app bar. Only used for [HostScreenType.embedded].
@@ -237,6 +262,9 @@ class SuperAppManagerUi {
   /// Delivers "Send report" on the built-in error and unauthorized screens.
   /// Null uses a share sheet of the diagnostic text.
   final MiniAppReportSender? sendReport;
+
+  /// Shows a printed form. Null uses [FormPreviewScreen].
+  final FormPreviewPrompt? formPreview;
 
   /// Pass `listen: false` outside of `build` (callbacks, handlers).
   static SuperAppManagerUi of(BuildContext context, {bool listen = true}) {
@@ -260,6 +288,7 @@ class SuperAppManagerUi {
     PermissionConsentPrompt? permissionConsent,
     MiniAppInfoPrompt? miniAppInfo,
     MiniAppReportSender? sendReport,
+    FormPreviewPrompt? formPreview,
   }) => SuperAppManagerUi(
     appBar: appBar ?? this.appBar,
     loading: loading ?? this.loading,
@@ -274,6 +303,7 @@ class SuperAppManagerUi {
     permissionConsent: permissionConsent ?? this.permissionConsent,
     miniAppInfo: miniAppInfo ?? this.miniAppInfo,
     sendReport: sendReport ?? this.sendReport,
+    formPreview: formPreview ?? this.formPreview,
   );
 
   // ─── Resolved UI (custom builder or built-in) ──────────────────────────────
@@ -402,6 +432,24 @@ class SuperAppManagerUi {
         miniApp: details.miniApp,
         scopes: details.scopes,
       );
+
+  Future<void> promptFormPreview(
+    BuildContext context,
+    FormPreviewDetails details,
+  ) async {
+    if (formPreview != null) return formPreview!(context, details);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => FormPreviewScreen(
+          title: details.template.name,
+          fileName: details.fileName,
+          pdf: details.pdf,
+          pageFormat: FormPdf.pageFormat(details.template.page),
+        ),
+      ),
+    );
+  }
 
   Future<GeoPoint?> promptPickLocation(BuildContext context) async {
     if (pickLocation != null) return pickLocation!(context);

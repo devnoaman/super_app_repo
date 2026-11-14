@@ -5,6 +5,7 @@ import 'alarms.dart';
 import 'auth.dart';
 import 'calls.dart';
 import 'drafts.dart';
+import 'forms.dart';
 import 'outbox.dart';
 import 'shell_capability.dart';
 
@@ -394,6 +395,20 @@ abstract final class Capabilities {
     nullResultIsCancel: false,
   );
 
+  // ─── Forms ────────────────────────────────────────────────────────────────
+
+  /// Fills one of the calling mini app's form templates (synced by the host
+  /// for offline use) and previews, prints, shares or returns it as a PDF.
+  /// Needs the `forms` permission.
+  static final printForm = ShellCapability<PrintFormRequest, PrintFormResult>(
+    name: 'printForm',
+    permission: 'forms',
+    encodeRequest: (r) => r.toJson(),
+    decodeRequest: PrintFormRequest.fromJson,
+    encodeResult: (r) => r.toJson(),
+    decodeResult: PrintFormResult.fromJson,
+  );
+
   static final List<ShellCapability<dynamic, dynamic>> all = [
     pickImage,
     scanQr,
@@ -421,5 +436,6 @@ abstract final class Capabilities {
     endCall,
     updateCall,
     takePendingCall,
+    printForm,
   ];
 }

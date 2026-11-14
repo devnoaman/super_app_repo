@@ -7,6 +7,7 @@ import 'launch_uri_handler.dart';
 import 'outbox_handlers.dart';
 import 'pick_image_handler.dart';
 import 'pick_location_handler.dart';
+import 'print_form_handler.dart';
 import 'save_file_handler.dart';
 import 'scan_qr_handler.dart';
 import 'share_handler.dart';
@@ -39,4 +40,5 @@ List<CapabilityHandler<dynamic, dynamic>> defaultCapabilityHandlers() => [
   const EndCallHandler(),
   const UpdateCallHandler(),
   const TakePendingCallHandler(),
+  const PrintFormHandler(),
 ];
