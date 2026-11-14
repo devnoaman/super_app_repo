@@ -47,6 +47,7 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
     'auth' => 'Sign in',
     'alarm' => 'Reminders',
     'microphone' => 'Microphone',
+    'forms' => 'Print forms',
     _ => permission,
   };
   @override
@@ -62,6 +63,7 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
     'auth' => 'Use your Super App account',
     'alarm' => 'Schedule alerts',
     'microphone' => 'Use the microphone for calls',
+    'forms' => 'Fill and print forms',
     _ => '',
   };
   @override

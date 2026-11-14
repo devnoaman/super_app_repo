@@ -1,5 +1,11 @@
 ## Unreleased
 
+* Printable forms: `printForm` capability (`forms` permission). `SuperAppForms`
+  keeps the host's templates and variables for offline use (`fetcher`, `sync`);
+  `PrintFormHandler` fills a template, renders the PDF on the device and
+  previews, prints, shares or returns it. `SuperAppManagerUi.formPreview`
+  replaces the built-in preview. Templates and the editor widget live in the
+  new `super_app_forms` package.
 * CLI: `dart run super_app_manager packmini` builds an offline zip from any
   project that depends on this package (replaces copying `tool/pack_mini_app.sh`).
 * Incoming lock-screen ringing: CallKit + PushKit (iOS) and ConnectionService +

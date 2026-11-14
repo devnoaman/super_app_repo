@@ -30,6 +30,9 @@ dependencies:
   flutter_animate: ^4.5.2
   super_app_common:
     path: ../super_app_common
+  super_app_forms:
+    path: ../super_app_forms
+  printing: ^5.14.2
   geolocator: ^14.0.2
   google_maps_flutter: ^2.13.1
   easy_debouncer: ^0.0.2

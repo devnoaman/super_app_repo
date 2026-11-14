@@ -160,7 +160,7 @@ SSO, deep links, the origin policy and offline bundles only exist inside the hos
   "required_version": "1.0.0",            // mini app `version` must be >= this; otherwise UnauthorizedReason.version
   "url": "https://events.example.com",    // live URL; defines the allowed bridge origin
   "primary_color": "#007A3D",
-  "required_permissions": ["camera", "scan", "location", "fileSave", "share", "uri", "drafts", "outbox", "auth", "alarm", "microphone"],
+  "required_permissions": ["camera", "scan", "location", "fileSave", "share", "uri", "drafts", "outbox", "auth", "alarm", "microphone", "forms"],
   "auth_scopes": ["profile", "phone"],    // SSO scopes this mini app may request (default [])
   "offline": {"url": "https://cdn…/events-1.4.0.zip", "version": "1.4.0", "sha256": "…"},  // optional
   "api_key": null                         // deprecated: leave unset
@@ -268,6 +268,7 @@ Every call returns its result or throws `ShellException(code, message)`:
 | `endCall(id)` | `endCall` | `microphone` | `void` |
 | `updateCall(id, {muted, held, connected})` | `updateCall` | `microphone` | `void` |
 | `takePendingCall()` | `takePendingCall` | `microphone` | `CallInfo?` |
+| `printForm(form, {data, action, fileName, language})` | `printForm` | `forms` | `PrintFormResult` |
 
 Error codes (`ShellErrorCode`):
 
@@ -297,6 +298,7 @@ try {
 - **Deep links**: `superapp://m/<miniAppId>/<route>?query#fragment` (the scheme is per host, `SuperAppHost.deepLinkScheme`). On a cold open the route arrives as `shell.launchRoute`; while the mini app is open it arrives as `NavigateEvent`. Routes are validated: a single leading `/`, no scheme or host, no backslashes or control characters, at most 2048 characters. Treat them as user input.
 - **Home Screen shortcuts**: host-owned (`SuperAppShortcuts.pin`), not a mini-app capability. URI is `superapp://s/<miniAppId>` — host `s` is never a launch route. Native pin lives in the `super_app_manager` plugin. Android pins a launcher shortcut; iOS adds a Home Screen quick action (long-press the Super App icon); macOS is unsupported. A cold tap skips Super App Home and opens that mini app full screen (`LoadingMiniAppScreen` splash). Close returns to Super App Home.
 - **Online status**: `shell.isOnline`, updated through config pushes.
+- **Printable forms**: `shell.printForm('leave-request', data: {...})` fills one of **this mini app's** templates (designed by a manager in the host's admin app) and the host previews, prints, shares or returns the PDF (`action:`). It renders on the device, so it works offline once the host synced. Templates use `{{field}}` for your data, `{{@variable}}` for manager values like `{{@logo}}`, and `{{check}}` / `{{#if}}` / `{{#each}}`. Send display-ready strings (formatted dates, names). `result.missing` lists placeholders you did not fill. An unknown form fails with `failed`; a host without forms answers `unknownCapability`, so hide the print button then. Syntax: `packages/super_app_forms/README.md`.
 - **WebRTC / VoIP**: declare `microphone` (and `camera` for video). `getUserMedia` is granted only for the mini app's main-frame origin after consent and the OS prompt. Call `shell.setCallActive(true)` for the duration of the call so keep-alive does not expire or pause the WebView. Incoming lock-screen ringing is host-native (CallKit + PushKit on iOS, ConnectionService + full-screen intent on Android). A push payload must include `miniAppId` and `callId`; answer opens this mini app. While open, `shell.reportIncomingCall(...)` rings the same OS UI. Read `shell.takePendingCall()` / `shell.callActions` for the join payload, then WebRTC. `setCallActive(false)` and `endCall` end the system call. The PushKit token is host-owned (`SuperAppCalls.voipToken`); do not expect it inside the mini app.
 
 ---
@@ -464,6 +466,7 @@ For a capability specific to one super app or mini app (no package changes): sha
 | Injected scripts (`superAppHost`, scroll) | `packages/super_app_manager/lib/src/utils/web_user_events.dart` |
 | Origin policy | `packages/super_app_manager/lib/src/utils/bridge_origin_policy.dart` |
 | Offline bundles | `packages/super_app_manager/lib/src/offline/` |
+| Printable forms | `packages/super_app_forms/` (templates, engine, PDF, editor), `packages/super_app_manager/lib/src/forms/`, `lib/src/capabilities/handlers/print_form_handler.dart` |
 | Drafts / outbox / SSO / alarms | `packages/super_app_manager/lib/src/{drafts,outbox,auth,alarms}/`, `lib/src/capabilities/handlers/` |
 | Android core library desugaring | `packages/super_app_manager/android/host_desugaring.gradle` (apply from host `android/build.gradle.kts`) |
 | Home Screen shortcuts | `packages/super_app_manager/lib/src/shortcuts/`, `apps/super_app_mobile/lib/features/deep_links/shortcut_launch_gate.dart` |
