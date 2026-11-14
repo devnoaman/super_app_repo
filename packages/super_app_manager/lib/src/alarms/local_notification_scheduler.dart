@@ -60,21 +60,22 @@ class LocalNotificationScheduler implements AlarmScheduler {
     required int notificationId,
     required ScheduledAlarm alarm,
     required String payload,
+    bool sound = true,
   }) async {
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
-        _channelId,
-        'Mini app alarms',
+        sound ? _channelId : '${_channelId}_silent',
+        sound ? 'Mini app alarms' : 'Mini app alarms (silent)',
         channelDescription: 'Reminders and alarms requested by mini apps',
         importance: Importance.max,
         priority: Priority.high,
         category: AndroidNotificationCategory.alarm,
         fullScreenIntent: alarm.style == AlarmStyle.alarm,
-        playSound: true,
+        playSound: sound,
       ),
       iOS: DarwinNotificationDetails(
         presentAlert: true,
-        presentSound: true,
+        presentSound: sound,
         interruptionLevel: alarm.style == AlarmStyle.alarm
             ? InterruptionLevel.timeSensitive
             : InterruptionLevel.active,
@@ -90,6 +91,51 @@ class LocalNotificationScheduler implements AlarmScheduler {
       payload: payload,
     );
   }
+
+  @override
+  Future<void> show({
+    required int notificationId,
+    required String title,
+    String? body,
+    required String payload,
+    bool sound = true,
+  }) {
+    // Android keeps a channel's sound once created, so silent notices use
+    // their own channel.
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        sound ? _noticeChannelId : _silentChannelId,
+        sound ? 'Notifications' : 'Notifications (silent)',
+        channelDescription: 'Requests and updates from WorkLane and its apps',
+        importance: Importance.high,
+        priority: Priority.high,
+        playSound: sound,
+        enableVibration: sound,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBanner: true,
+        presentList: true,
+        presentSound: sound,
+      ),
+      macOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBanner: true,
+        presentList: true,
+        presentSound: sound,
+      ),
+    );
+    return _plugin.show(
+      id: notificationId,
+      title: title,
+      body: body,
+      notificationDetails: details,
+      payload: payload,
+    );
+  }
+
+  static const _noticeChannelId = 'host_notices';
+  static const _silentChannelId = 'host_notices_silent';
 
   @override
   Future<void> cancel(int notificationId) =>

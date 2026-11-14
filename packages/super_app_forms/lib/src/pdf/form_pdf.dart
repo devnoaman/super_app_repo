@@ -1,5 +1,5 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:pdf/pdf.dart' show PdfPageFormat;
 import 'package:printing/printing.dart';
 
@@ -41,9 +41,20 @@ abstract final class FormPdf {
     return FormPdfResult(document: document, bytes: await convert(document));
   }
 
+  /// Platforms whose `printing` plugin implements `convertHtml`. Asked
+  /// directly: `Printing.info().canConvertHtml` is only set on macOS, although
+  /// Android and iOS convert too.
+  static bool get supported =>
+      !kIsWeb &&
+      switch (defaultTargetPlatform) {
+        TargetPlatform.android ||
+        TargetPlatform.iOS ||
+        TargetPlatform.macOS => true,
+        _ => false,
+      };
+
   static Future<Uint8List> _convertWithPlatform(FormDocument document) async {
-    final info = await Printing.info();
-    if (!info.canConvertHtml) {
+    if (!supported) {
       throw UnsupportedError('This platform cannot turn HTML into a PDF.');
     }
     // `convertHtml` is marked deprecated in printing 5.x without a
@@ -51,11 +62,15 @@ abstract final class FormPdf {
     // iOS and macOS (5.15.1 fixed it for iOS 26). It is the only on-device
     // HTML -> PDF path that needs no network. If a later version drops it,
     // replace [convert]; nothing else depends on it.
-    // ignore: deprecated_member_use
-    return Printing.convertHtml(
-      format: pageFormat(document.template.page),
-      html: document.html,
-    );
+    try {
+      // ignore: deprecated_member_use
+      return await Printing.convertHtml(
+        format: pageFormat(document.template.page),
+        html: document.html,
+      );
+    } on MissingPluginException {
+      throw UnsupportedError('This platform cannot turn HTML into a PDF.');
+    }
   }
 }
 

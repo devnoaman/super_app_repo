@@ -79,12 +79,20 @@ table{border-collapse:collapse;width:100%}
         '<meta http-equiv="Content-Security-Policy" '
         'content="$contentSecurityPolicy">',
       )
-      ..write('<meta name="viewport" content="width=device-width">')
       ..write('<title>$title</title>')
       ..write('<style>')
       ..write(
         '@page{size:${_mm(page.widthMm)} ${_mm(page.heightMm)};'
         'margin:$margin}',
+      )
+      // Print engines (iOS, Android, browsers) lay the page out at the
+      // paper width. Some converters render the screen instead, with a
+      // zero-width view (printing on macOS): there the page would collapse
+      // to its narrowest layout. Give the screen rendering the paper's
+      // width and margin so it looks like the printed page.
+      ..write(
+        '@media screen{html{width:${_mm(page.widthMm)}}'
+        'body{padding:${_mm(page.marginMm)}}}',
       )
       ..write(baseCss)
       ..write(_styleSafe(template.css))

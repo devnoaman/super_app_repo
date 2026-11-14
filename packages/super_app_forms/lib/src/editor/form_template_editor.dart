@@ -630,15 +630,14 @@ class _FormTemplateEditorState extends State<FormTemplateEditor> {
     final document = _preview;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 4, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(18, 12, 8, 12),
             child: Row(
               children: [
                 Expanded(
@@ -660,7 +659,9 @@ class _FormTemplateEditorState extends State<FormTemplateEditor> {
           ),
           const Divider(height: 1),
           Expanded(
-            child: document == null
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+              child: document == null
                 ? _PreviewMessage(
                     title: strings.previewFailed,
                     detail: '${_previewError ?? ''}',
@@ -680,6 +681,7 @@ class _FormTemplateEditorState extends State<FormTemplateEditor> {
                       detail: '$error',
                     ),
                   ),
+            ),
           ),
         ],
       ),
@@ -735,20 +737,32 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(title, style: theme.textTheme.titleSmall),
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (help != null) ...[
+              const SizedBox(height: 4),
+              Text(help!, style: theme.textTheme.bodySmall),
+            ],
+            const SizedBox(height: 14),
+            child,
+          ],
         ),
-        if (help != null) ...[
-          const SizedBox(height: 4),
-          Text(help!, style: theme.textTheme.bodySmall),
-        ],
-        const SizedBox(height: 8),
-        child,
-      ],
+      ),
     );
   }
 }

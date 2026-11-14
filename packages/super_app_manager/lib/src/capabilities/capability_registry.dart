@@ -59,7 +59,8 @@ class CapabilityRegistry {
       );
     }
     final permission = handler.capability.permission;
-    if (grantedPermissions != null &&
+    if (permission != Capabilities.noPermission &&
+        grantedPermissions != null &&
         !grantedPermissions.contains(permission)) {
       return ShellEnvelope.failure(
         ShellErrorCode.permissionDenied,

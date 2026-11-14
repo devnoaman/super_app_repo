@@ -14,6 +14,16 @@ class LocalNotificationScheduler implements AlarmScheduler {
     required int notificationId,
     required ScheduledAlarm alarm,
     required String payload,
+    bool sound = true,
+  }) async {}
+
+  @override
+  Future<void> show({
+    required int notificationId,
+    required String title,
+    String? body,
+    required String payload,
+    bool sound = true,
   }) async {}
 
   @override

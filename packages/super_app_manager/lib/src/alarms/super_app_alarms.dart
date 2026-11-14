@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:super_app_common/super_app_common.dart';
 import 'package:super_app_manager/src/deep_links/mini_app_deep_link.dart';
+import 'package:super_app_manager/src/sounds/super_app_sounds.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'alarm_scheduler.dart';
@@ -64,6 +65,7 @@ abstract final class SuperAppAlarms {
       scheduler = LocalNotificationScheduler();
     }
     await _hydrateNotificationIds();
+    await SuperAppSounds.load();
     await scheduler.initialize(onTap: handlePayload);
     final launched = await scheduler.launchPayload();
     if (launched != null) unawaited(handlePayload(launched));
@@ -162,6 +164,7 @@ abstract final class SuperAppAlarms {
         'route': alarm.route,
         'url': alarm.url,
       }),
+      sound: SuperAppSounds.plays(miniAppId),
     );
     await storage.put(
       AlarmRecord(
@@ -172,6 +175,29 @@ abstract final class SuperAppAlarms {
       ),
     );
     return alarm;
+  }
+
+  /// Shows a notification now on behalf of [miniAppId] (or the host, when
+  /// null), for example a request that needs review. It plays a sound only if
+  /// `SuperAppSounds` allows it; a tap opens the mini app at [route] through
+  /// [taps].
+  static Future<void> notify({
+    String? miniAppId,
+    required String title,
+    String? body,
+    String? route,
+  }) async {
+    await SuperAppSounds.load();
+    await scheduler.show(
+      notificationId: await _freshNotificationId(),
+      title: title,
+      body: body,
+      payload: jsonEncode({
+        'miniAppId': miniAppId,
+        'route': route == null ? null : MiniAppDeepLink.normalizeRoute(route),
+      }),
+      sound: SuperAppSounds.plays(miniAppId),
+    );
   }
 
   /// Cancels OS notifications and deletes matching records. Prefer
