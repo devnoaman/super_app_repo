@@ -164,8 +164,11 @@ class WebShellService extends ShellService {
     globalContext.setProperty(
       EventsHandler.onNavigate.toJS,
       ((JSString route) {
-        emitEvent(NavigateEvent(route.toDart));
-        return true.toJS;
+        final path = route.toDart;
+        // The app still gets the event, so it can fall back to its home.
+        final handled = routeGuard?.call(path) ?? true;
+        emitEvent(NavigateEvent(path));
+        return handled.toJS;
       }).toJS,
     );
     globalContext.setProperty(

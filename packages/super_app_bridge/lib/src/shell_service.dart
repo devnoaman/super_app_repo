@@ -7,6 +7,7 @@ export 'package:super_app_bridge/src/shell_service_interface.dart';
 export 'package:super_app_bridge/src/shell_operations.dart';
 export 'package:super_app_bridge/src/shell_scroll_reporter.dart';
 export 'package:super_app_bridge/src/mini_app_nav.dart';
+export 'package:super_app_bridge/src/mini_links.dart';
 
 /// Returns the correct platform-specific implementation of [ShellService].
 ///

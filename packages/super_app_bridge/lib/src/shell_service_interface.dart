@@ -59,6 +59,12 @@ abstract class ShellService {
   /// on [events].
   String? get launchRoute => null;
 
+  /// Whether the mini app can show a route the host asks for while it is
+  /// open; the host is told the answer (`onNavigate` returns it). Null means
+  /// every route is accepted, as before this existed. `MiniRouter` sets it
+  /// from the app's `MiniLinks`.
+  bool Function(String route)? routeGuard;
+
   /// Navigator of the running mini app. Host system back pops this first.
   static final navigatorKey = GlobalKey<NavigatorState>();
 
