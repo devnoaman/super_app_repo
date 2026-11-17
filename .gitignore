@@ -15,3 +15,5 @@ graphify-out/
 
 # tool/pack_mini_app.sh output
 /build/
+# Flutter build output
+build/
