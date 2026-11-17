@@ -65,9 +65,9 @@ class MiniLink {
       path.split('/').where((part) => part.isNotEmpty).toList();
 }
 
-/// Every path a mini app can be opened at. One list per app: it decides
-/// which deep links the app accepts, and it is what `routes.json` in the
-/// app's pack says, so a manager is only offered paths that exist.
+/// The paths a mini app can be opened at. Apps don't write this list:
+/// `MiniRouter.linksOf` (super_app_go_router) reads it from the app's router,
+/// and the pack's `routes.json` holds the same paths.
 class MiniLinks {
   const MiniLinks(this.links);
 

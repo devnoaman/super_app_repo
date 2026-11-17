@@ -62,7 +62,7 @@ abstract class ShellService {
   /// Whether the mini app can show a route the host asks for while it is
   /// open; the host is told the answer (`onNavigate` returns it). Null means
   /// every route is accepted, as before this existed. `MiniRouter` sets it
-  /// from the app's `MiniLinks`.
+  /// from the app's router.
   bool Function(String route)? routeGuard;
 
   /// Navigator of the running mini app. Host system back pops this first.
