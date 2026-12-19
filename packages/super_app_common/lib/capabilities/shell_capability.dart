@@ -62,6 +62,11 @@ abstract final class ShellErrorCode {
   /// No user is signed in to the shell.
   static const unauthenticated = 'unauthenticated';
 
+  /// The request is missing a required field or a field is malformed
+  /// (for example `authorize` without a PKCE challenge). Fix the call;
+  /// retrying it unchanged fails the same way.
+  static const invalidRequest = 'invalidRequest';
+
   /// Anything else (handler threw, bad payload, bridge failure).
   static const failed = 'failed';
 }

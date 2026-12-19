@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:super_app_common/super_app_common.dart';
@@ -20,6 +20,10 @@ MiniAppEntity _app({
   authScopes: scopes,
   primaryColor: Colors.teal,
 );
+
+/// RFC 7636 appendix B: the S256 challenge of a known verifier.
+const _challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+const _nonce = 'n-0S6_WzA2Mj-login-1';
 
 class _Provider implements SuperAppAuthProvider {
   int codes = 0;
@@ -109,12 +113,23 @@ void main() {
     List<String> scopes = const [],
     MiniAppEntity? app,
     String user = 'u1',
+    String? codeChallenge = _challenge,
+    String? codeChallengeMethod = 'S256',
+    String? nonce = _nonce,
   }) async {
     final miniApp = app ?? _app();
     final response = await CapabilityRegistry.instance.dispatch(
       jsonDecode(
         jsonEncode(
-          ShellEnvelope.request(capability, AuthRequest(scopes: scopes)),
+          ShellEnvelope.request(
+            capability,
+            AuthRequest(
+              scopes: scopes,
+              codeChallenge: codeChallenge,
+              codeChallengeMethod: codeChallengeMethod,
+              nonce: nonce,
+            ),
+          ),
         ),
       ),
       ShellContext(
@@ -211,6 +226,72 @@ void main() {
     await call(Capabilities.getAccessToken);
     await call(Capabilities.getAccessToken);
     expect(provider.tokens, 2);
+  });
+
+  testWidgets('the code request carries the login binding', (tester) async {
+    await pumpShell(tester);
+    await call(Capabilities.authorize, scopes: ['profile']);
+    final grant = provider.grants.single;
+    expect(grant.codeChallenge, _challenge);
+    expect(grant.nonce, _nonce);
+  });
+
+  testWidgets('tokens carry no login binding', (tester) async {
+    await pumpShell(tester);
+    await call(Capabilities.getAccessToken, codeChallenge: null, nonce: null);
+    expect(provider.grants.single.codeChallenge, isNull);
+    expect(provider.grants.single.nonce, isNull);
+  });
+
+  group('authorize refuses a missing or malformed binding', () {
+    final cases = <String, Map<String, String?>>{
+      'no challenge': {'codeChallenge': null},
+      'short challenge': {'codeChallenge': _challenge.substring(1)},
+      'padded challenge': {'codeChallenge': '${_challenge.substring(1)}='},
+      'challenge with + and /': {
+        'codeChallenge': _challenge.replaceAll('-', '+').replaceAll('M', '/'),
+      },
+      'plain method': {'codeChallengeMethod': 'plain'},
+      'no nonce': {'nonce': null},
+      'short nonce': {'nonce': 'abc'},
+      'long nonce': {'nonce': 'a' * 129},
+      'nonce with spaces': {'nonce': 'not a valid nonce at all'},
+    };
+    for (final MapEntry(key: name, value: change) in cases.entries) {
+      testWidgets(name, (tester) async {
+        await pumpShell(tester);
+        await expectLater(
+          call(
+            Capabilities.authorize,
+            codeChallenge: change.containsKey('codeChallenge')
+                ? change['codeChallenge']
+                : _challenge,
+            codeChallengeMethod: change.containsKey('codeChallengeMethod')
+                ? change['codeChallengeMethod']
+                : 'S256',
+            nonce: change.containsKey('nonce') ? change['nonce'] : _nonce,
+          ),
+          throwsCode(ShellErrorCode.invalidRequest),
+        );
+        // Refused before the consent sheet and before the identity provider.
+        expect(prompts, isEmpty);
+        expect(provider.grants, isEmpty);
+      });
+    }
+  });
+
+  test('request json round-trips the binding', () {
+    const request = AuthRequest(
+      scopes: ['profile'],
+      codeChallenge: _challenge,
+      codeChallengeMethod: 'S256',
+      nonce: _nonce,
+    );
+    final back = AuthRequest.fromJson(jsonDecode(jsonEncode(request.toJson())));
+    expect(back.codeChallenge, _challenge);
+    expect(back.codeChallengeMethod, 'S256');
+    expect(back.nonce, _nonce);
+    expect(const AuthRequest().toJson(), {'scopes': <String>[]});
   });
 
   test('scopes outside the catalog are denied', () async {

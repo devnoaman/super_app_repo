@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:super_app_forms/pdf.dart';
 
 import '../l10n/super_app_manager_strings.dart';

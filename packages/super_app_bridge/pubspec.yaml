@@ -16,6 +16,7 @@ dependencies:
   super_app_manager:
     path: ../super_app_manager
 
+  material_ui: any
 dev_dependencies:
   flutter_test:
     sdk: flutter

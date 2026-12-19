@@ -43,7 +43,10 @@ class AlarmTap {
 /// await SuperAppHost.signOut(user.id); // on logout
 /// ```
 abstract final class SuperAppAlarms {
-  static AlarmStorage storage = SqliteAlarmStorage();
+  // sqflite has no web database: the web build (dev only) keeps this in memory.
+  static AlarmStorage storage = kIsWeb
+      ? InMemoryAlarmStorage()
+      : SqliteAlarmStorage();
   static AlarmLimits limits = const AlarmLimits();
   static AlarmScheduler scheduler = InMemoryAlarmScheduler();
   static Future<bool> Function(Uri uri) openUrl = (uri) =>

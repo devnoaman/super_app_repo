@@ -606,9 +606,20 @@ The user signs in once, to the Super App. Mini apps never show a login screen. T
 
 ```dart
 // Recommended when you have a backend: a one-time code it redeems
-// server-to-server with the identity provider (like OAuth's code flow).
-final code = await shell.authorize(scopes: ['profile']);
-await myApi.post('/session', body: {'code': code.code});
+// server-to-server with the identity provider (OAuth code flow + PKCE).
+// 1. Your backend starts the login: it creates and keeps a PKCE verifier
+//    and a nonce, and returns the S256 challenge, the nonce and a login id.
+final start = await myApi.post('/auth/super-app/start');
+// 2. The shell gets a code bound to that challenge and nonce.
+final code = await shell.authorize(
+  scopes: ['profile'],
+  codeChallenge: start.codeChallenge,
+  nonce: start.nonce,
+);
+// 3. Your backend redeems it with the verifier and checks the ID token's
+//    nonce. On any failure, start again from step 1; never reuse a code.
+await myApi.post('/auth/super-app/complete',
+    body: {'loginId': start.loginId, 'code': code.code});
 
 // No backend: a short-lived token for your own API.
 final token = await shell.getAccessToken(scopes: ['profile']);
@@ -617,7 +628,9 @@ http.get(uri, headers: token.authorizationHeader);
 shell.sessionChanges.listen((userId) => signOutLocally()); // null = signed out
 ```
 
-Errors (`ShellException`): `cancelled` (the user declined), `unauthenticated` (nobody is signed in to the Super App), `permissionDenied` (missing `auth` permission, or a scope that isn't in `auth_scopes`), `notSupported` (outside the Super App, or the host has no provider). Outside the Super App (`shell.isInSuperApp == false`), use your own login redirect against the same identity provider. If the browser already has a session there, the user still isn't asked to sign in again.
+`codeChallenge` and `nonce` are required for `authorize`. The code is bound to them, so it can only be redeemed with the verifier your backend kept: a leaked code, or one submitted to your backend from another browser, is useless. Never create the verifier in the mini app's frontend.
+
+Errors (`ShellException`): `cancelled` (the user declined), `unauthenticated` (nobody is signed in to the Super App), `permissionDenied` (missing `auth` permission, or a scope that isn't in `auth_scopes`), `invalidRequest` (`authorize` without a 43-character S256 `codeChallenge` or a 16 to 128 character URL-safe `nonce`), `notSupported` (outside the Super App, or the host has no provider). Outside the Super App (`shell.isInSuperApp == false`), use your own login redirect against the same identity provider. If the browser already has a session there, the user still isn't asked to sign in again.
 
 **Host:**
 
@@ -626,7 +639,7 @@ SuperAppAuth.provider = MyIdpAuthProvider();   // implements SuperAppAuthProvide
 // catalog entry: "required_permissions": [..., "auth"], "auth_scopes": ["profile", "phone"]
 ```
 
-- `SuperAppAuthProvider.authorize(grant)` / `accessToken(grant)` get credentials for `grant.miniApp`, `grant.userId` and `grant.scopes` from your identity provider, using the host's own session. Typically that's an authorization code for the mini app's OAuth client, and OAuth token exchange (RFC 8693) for an access token whose audience is the mini app's API. The demo host uses `DemoAuthProvider`, which issues random strings that no backend accepts.
+- `SuperAppAuthProvider.authorize(grant)` / `accessToken(grant)` get credentials for `grant.miniApp`, `grant.userId` and `grant.scopes` from your identity provider, using the host's own session. `authorize` must send `grant.codeChallenge` (with `code_challenge_method=S256`) and `grant.nonce` so the identity provider binds the code to them. Typically that's an authorization code for the mini app's OAuth client, and OAuth token exchange (RFC 8693) for an access token whose audience is the mini app's API. The demo host uses `DemoAuthProvider`, which issues random strings that no backend accepts.
 - Consent is remembered per user, mini app and scope in `SuperAppAuth.consent` (SQLite by default). Revoke it from your settings with `SuperAppAuth.consent.revoke(userId, miniAppId: id)`. Replace the sheet with `SuperAppManagerUi(authConsent: ...)`, and label custom scopes by overriding `authScopeLabel` in `SuperAppManagerStrings`. Device capabilities (`camera`, `scan`, `location`, `fileSave`, `share`, `uri`, `alarm`, `microphone`) use `SuperAppPermissions.consent` the same way (`permissionConsent:` to replace the sheet).
 - Access tokens are cached until a minute before they expire (`SuperAppAuth.refreshMargin`). Codes are never cached.
 

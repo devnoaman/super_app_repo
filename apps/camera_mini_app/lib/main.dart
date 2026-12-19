@@ -11,6 +11,8 @@ import 'dart:convert';
 
 import 'package:url_launcher/url_launcher.dart';
 
+import 'events_api.dart';
+
 import 'package:super_app_manager/super_app_manager.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -517,6 +519,7 @@ class _SignInCard extends StatefulWidget {
 class _SignInCardState extends State<_SignInCard> {
   static const _scopes = ['profile', 'phone'];
   final _shell = ShellService.instance;
+  final _events = EventsApi();
   String _status = 'Not signed in';
   StreamSubscription<String?>? _sessions;
 
@@ -524,19 +527,27 @@ class _SignInCardState extends State<_SignInCard> {
   void initState() {
     super.initState();
     _sessions = _shell.sessionChanges.listen(
-      (userId) => _setStatus(
+      (userId) {
+        _events.signOut();
+        _setStatus(
         userId == null
             ? 'Signed out by the host'
             : 'Host switched to user $userId; sign in again',
-      ),
+        );
+      },
     );
   }
 
   Future<void> _run(Future<String> Function() action) async {
+    _setStatus('Working...');
     try {
       _setStatus(await action());
     } on ShellException catch (e) {
       _setStatus(e.isCancelled ? 'You declined' : '${e.code}: ${e.message}');
+    } on EventsApiException catch (e) {
+      _setStatus('$e');
+    } catch (e) {
+      _setStatus('Events backend unreachable at ${_events.baseUrl}: $e');
     }
   }
 
@@ -569,19 +580,29 @@ class _SignInCardState extends State<_SignInCard> {
               children: [
                 FilledButton(
                   onPressed: () => _run(() async {
-                    final code = await _shell.authorize(scopes: _scopes);
-                    return 'Code for your backend: ${code.code}';
+                    final user = await _events.signIn(_shell, scopes: _scopes);
+                    return 'Signed in to Events as ${user['name'] ?? 'unknown'}'
+                        '${user['phone_number'] == null ? '' : ' (${user['phone_number']})'}'
+                        '\nYour Events id: ${user['sub']}';
                   }),
-                  child: const Text('Get code'),
+                  child: const Text('Sign in'),
                 ),
                 OutlinedButton(
                   onPressed: () => _run(() async {
                     final token = await _shell.getAccessToken(scopes: _scopes);
+                    final info = await _events.tokenInfo(token);
                     final left = token.expiresAt.difference(DateTime.now());
-                    return 'Token ${token.token} '
-                        '(expires in ${left.inMinutes} min)';
+                    return 'Events API accepted the token for ${info['sub']} '
+                        '(scope: ${info['scope']}, ${left.inMinutes} min left)';
                   }),
-                  child: const Text('Get token'),
+                  child: const Text('Call API with token'),
+                ),
+                TextButton(
+                  onPressed: () => _run(() async {
+                    await _events.signOut();
+                    return 'Signed out of Events';
+                  }),
+                  child: const Text('Sign out'),
                 ),
               ],
             ),

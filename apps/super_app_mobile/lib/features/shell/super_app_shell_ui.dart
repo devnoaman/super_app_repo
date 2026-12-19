@@ -71,6 +71,7 @@ abstract final class SuperAppShellUi {
       accent: info.miniApp.primaryColor,
       builder: (_) => MiniAppInfoSheet(
         miniApp: info.miniApp,
+        userId: info.userId,
         onReload: info.reload,
         leading: leading,
       ),

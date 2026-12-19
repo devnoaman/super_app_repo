@@ -112,10 +112,29 @@ extension ShellOperations on ShellService {
   /// The user is asked once per set of [scopes]. Needs the `auth`
   /// permission and [scopes] listed in the catalog's `auth_scopes`.
   ///
-  /// Throws `unauthenticated` when nobody is signed in to the shell and
-  /// `cancelled` when the user declines.
-  Future<AuthCode> authorize({List<String> scopes = const []}) =>
-      invoke(Capabilities.authorize, AuthRequest(scopes: scopes));
+  /// Start every login on your backend: it creates a PKCE `code_verifier`
+  /// and a [nonce], keeps both, and returns [codeChallenge]
+  /// (`BASE64URL(SHA256(code_verifier))`) and [nonce]. Pass them here, then
+  /// send the code back to that backend, which redeems it with the
+  /// verifier and checks the ID token's nonce. Never create the verifier in
+  /// the mini app's frontend.
+  ///
+  /// Throws `unauthenticated` when nobody is signed in to the shell,
+  /// `cancelled` when the user declines, and `invalidRequest` when
+  /// [codeChallenge] or [nonce] is malformed.
+  Future<AuthCode> authorize({
+    List<String> scopes = const [],
+    required String codeChallenge,
+    required String nonce,
+  }) => invoke(
+    Capabilities.authorize,
+    AuthRequest(
+      scopes: scopes,
+      codeChallenge: codeChallenge,
+      codeChallengeMethod: 'S256',
+      nonce: nonce,
+    ),
+  );
 
   /// A short-lived token for your own API, for mini apps without a
   /// backend that could redeem [authorize]'s code. Call it before each

@@ -11,6 +11,38 @@ final _consentPrompts = <String, Future<bool>>{};
 
 /// Resolves who is asking, checks the scopes against the catalog and gets
 /// the user's consent (once per mini app and set of scopes).
+/// `BASE64URL(SHA256(verifier))` without padding is always 43 characters.
+final _s256Challenge = RegExp(r'^[A-Za-z0-9_-]{43}$');
+
+/// URL-safe, long enough not to be guessed, short enough for a JWT claim.
+final _nonce = RegExp(r'^[A-Za-z0-9._~-]{16,128}$');
+
+/// Checks the PKCE challenge and nonce `authorize` binds the code to,
+/// before any consent sheet or network call. The values are validated here
+/// for a clear early error; the identity provider checks them again.
+void _checkLoginBinding(AuthRequest request) {
+  final method = request.codeChallengeMethod ?? 'S256';
+  if (method != 'S256') {
+    throw const ShellException(
+      ShellErrorCode.invalidRequest,
+      'codeChallengeMethod must be S256',
+    );
+  }
+  if (!_s256Challenge.hasMatch(request.codeChallenge ?? '')) {
+    throw const ShellException(
+      ShellErrorCode.invalidRequest,
+      'codeChallenge must be BASE64URL(SHA256(code_verifier)): '
+      '43 URL-safe characters, created by your backend',
+    );
+  }
+  if (!_nonce.hasMatch(request.nonce ?? '')) {
+    throw const ShellException(
+      ShellErrorCode.invalidRequest,
+      'nonce must be 16 to 128 URL-safe characters, created by your backend',
+    );
+  }
+}
+
 mixin _Auth {
   Future<MiniAppAuthGrant> grantFor(
     ShellContext ctx,
@@ -83,8 +115,17 @@ class AuthorizeHandler extends CapabilityHandler<AuthRequest, AuthCode>
 
   @override
   Future<AuthCode> handle(ShellContext ctx, AuthRequest request) async {
+    _checkLoginBinding(request);
     final grant = await grantFor(ctx, request);
-    return SuperAppAuth.provider!.authorize(grant);
+    return SuperAppAuth.provider!.authorize(
+      MiniAppAuthGrant(
+        miniApp: grant.miniApp,
+        userId: grant.userId,
+        scopes: grant.scopes,
+        codeChallenge: request.codeChallenge,
+        nonce: request.nonce,
+      ),
+    );
   }
 }
 

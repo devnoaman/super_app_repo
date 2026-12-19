@@ -1,0 +1,15 @@
+{
+  "name": "gudea-auth-server-test",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TEST ONLY: the Gudea auth server for mini app single sign-on (login, DPoP, consent, code, token). Not for production.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node bin/serve.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  }
+}

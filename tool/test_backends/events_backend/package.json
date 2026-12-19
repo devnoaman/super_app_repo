@@ -1,0 +1,15 @@
+{
+  "name": "events-backend-test",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TEST ONLY: one mini app's backend (Events) that signs users in through Gudea. Not for production.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node bin/serve.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
+  }
+}

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:super_app_mobile/features/app_config/app_config_provider.dart';
 import 'package:super_app_mobile/features/auth/demo_auth_provider.dart';
+import 'package:super_app_mobile/features/auth/gudea_auth_provider.dart';
+import 'package:super_app_dpop/super_app_dpop.dart';
 import 'package:super_app_mobile/features/deep_links/deep_link_handler.dart';
 import 'package:super_app_mobile/features/deep_links/shortcut_launch_gate.dart';
 import 'package:super_app_manager/super_app_manager.dart';
@@ -23,7 +25,14 @@ Future<void> main() async {
 
   SuperAppHost.id = (await PackageInfo.fromPlatform()).packageName;
   SuperAppHost.deepLinkScheme = deepLinkScheme;
-  SuperAppAuth.provider = DemoAuthProvider();
+  // With `--dart-define=GUDEA_ISSUER=http://localhost:8081`, mini app
+  // sign-in goes to that Gudea auth server (the Node test one in
+  // tool/test_backends/gudea_auth_server). Without it, DemoAuthProvider's
+  // fake codes.
+  const gudeaIssuer = String.fromEnvironment('GUDEA_ISSUER');
+  SuperAppAuth.provider = gudeaIssuer.isEmpty
+      ? DemoAuthProvider()
+      : await _gudeaProvider(gudeaIssuer);
 
   if (kDebugMode) {
     WakelockPlus.enable();
@@ -34,9 +43,13 @@ Future<void> main() async {
   }
   // Sends requests mini apps queued while offline or before the app closed.
   SuperAppOutbox.start();
-  await SuperAppAlarms.start();
-  await SuperAppShortcuts.start();
-  await SuperAppCalls.start(localizedName: 'Super App');
+  // Notifications, Home Screen shortcuts and calls are phone features; the
+  // web build (for debugging in Chrome) runs without them.
+  if (!kIsWeb) {
+    await SuperAppAlarms.start();
+    await SuperAppShortcuts.start();
+    await SuperAppCalls.start(localizedName: 'Super App');
+  }
   if (SuperAppLaunch.shortcutMiniAppId == null) {
     final initial = await AppLinks().getInitialLink();
     if (initial != null) {
@@ -127,5 +140,43 @@ class _SuperAppState extends ConsumerState<SuperApp> {
       ),
       home: _home,
     );
+  }
+}
+
+/// DEV: signs in to [issuer] with `GUDEA_PHONE` / `GUDEA_PASSWORD` (the
+/// test server's demo user by default), bound to the phone's key.
+Future<GudeaAuthProvider> _gudeaProvider(String issuer) async {
+  final key = await _deviceKey() ?? SoftwareDpopKey();
+  return GudeaAuthProvider(
+    issuer: issuer,
+    dpopKey: key,
+    sessionSource: GudeaPasswordLogin(
+      apiBase: '$issuer/api/v1',
+      phone: const String.fromEnvironment(
+        'GUDEA_PHONE',
+        defaultValue: '07700000000',
+      ),
+      password: const String.fromEnvironment(
+        'GUDEA_PASSWORD',
+        defaultValue: 'demo-password',
+      ),
+      key: key,
+    ),
+  );
+}
+
+/// The phone's hardware DPoP key (Secure Enclave / Android Keystore). The
+/// dev login runs at each launch, so a new key is fine here; with the real
+/// login, create the key right before signing in instead.
+/// No hardware (the iOS simulator): null, so an in-memory key is used.
+Future<DpopKey?> _deviceKey() async {
+  try {
+    return await GudeaAuthProvider.loadDeviceKey() ??
+        await DeviceDpopKey.create();
+  } on DeviceKeyException catch (e) {
+    // Simulator, web and desktop have no key hardware: fine for debugging.
+    if (!kDebugMode && !kIsWeb) rethrow;
+    debugPrint('No hardware DPoP key, using an in-memory one: $e');
+    return null;
   }
 }

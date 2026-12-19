@@ -3,7 +3,15 @@
 # so the host shows a "Dev mini app" card that loads your local build.
 #
 # Usage: tool/dev_mini_app.sh [mini_app_dir] [port]
-#   HOST_DEVICE=<id>  device for the host (default: flutter picks / prompts)
+#   HOST_DEVICE=<id>  device for the host (default: the iOS Simulator below,
+#                     booted if needed; pass any `flutter devices` id, e.g.
+#                     chrome or an Android device id, to use another)
+#   SIMULATOR=<udid>  the iOS Simulator to boot (default: iPhone 18 Pro Max,
+#                     41AD2EB5-57C5-4787-87DE-E979CBA17523, else any booted one)
+#   TEST_BACKENDS=1   also start the Node.js test Gudea auth server (:8081) and
+#                     Events backend (:8082) from tool/test_backends, and point
+#                     the host's sign-in at them (real SSO handoff, end to end).
+#                     The host signs in as the demo user 07700000000.
 #
 # The host runs in the foreground (r / R work as usual). The mini app runs in
 # the background; reload it with:
@@ -30,9 +38,35 @@ echo "Starting mini app ($MINI_APP_DIR) on http://localhost:$PORT (log: $LOG)"
 ) >"$LOG" 2>&1 &
 MINI_APP_JOB=$!
 
+GUDEA_JOB=""
+EVENTS_JOB=""
+if [ "${TEST_BACKENDS:-}" = "1" ]; then
+  for p in 8081 8082; do
+    if curl -s -o /dev/null "http://localhost:$p"; then
+      echo "Port $p is already in use; stop that server first." >&2
+      exit 1
+    fi
+  done
+  for dir in tool/test_backends/gudea_auth_server tool/test_backends/events_backend; do
+    [ -d "$dir/node_modules" ] || (cd "$dir" && npm install --silent)
+  done
+  echo "Starting test Gudea auth server :8081 (log: /tmp/test-gudea.log)"
+  (cd tool/test_backends/gudea_auth_server && \
+    exec node bin/serve.js --port 8081 --mini-app-origin "http://localhost:$PORT" \
+      --events-url http://localhost:8082) >/tmp/test-gudea.log 2>&1 &
+  GUDEA_JOB=$!
+  echo "Starting test Events backend :8082 (log: /tmp/test-events.log)"
+  (cd tool/test_backends/events_backend && \
+    exec node bin/serve.js --port 8082 --gudea-issuer http://localhost:8081) \
+    >/tmp/test-events.log 2>&1 &
+  EVENTS_JOB=$!
+fi
+
 cleanup() {
   if [ -f "$PID_FILE" ]; then kill "$(cat "$PID_FILE")" 2>/dev/null || true; fi
   kill "$MINI_APP_JOB" 2>/dev/null || true
+  if [ -n "$GUDEA_JOB" ]; then kill "$GUDEA_JOB" 2>/dev/null || true; fi
+  if [ -n "$EVENTS_JOB" ]; then kill "$EVENTS_JOB" 2>/dev/null || true; fi
   rm -f "$PID_FILE"
 }
 trap cleanup EXIT INT TERM
@@ -55,10 +89,35 @@ echo " ready."
 if command -v adb >/dev/null; then
   for d in $(adb devices | awk 'NR>1 && $2=="device" {print $1}'); do
     adb -s "$d" reverse "tcp:$PORT" "tcp:$PORT" >/dev/null
+    if [ -n "$GUDEA_JOB" ]; then
+      adb -s "$d" reverse tcp:8081 tcp:8081 >/dev/null
+      adb -s "$d" reverse tcp:8082 tcp:8082 >/dev/null
+    fi
   done
 fi
 
 HOST_ARGS=(--dart-define="DEV_MINI_APP_URL=http://localhost:$PORT")
+if [ -n "$GUDEA_JOB" ]; then
+  HOST_ARGS+=(--dart-define="GUDEA_ISSUER=http://localhost:8081")
+fi
+if [ -z "${HOST_DEVICE:-}" ] && command -v xcrun >/dev/null; then
+  # Default to the iOS Simulator: it reaches the Mac's localhost (a real
+  # iPhone does not) and is the easiest to debug.
+  SIM="${SIMULATOR:-41AD2EB5-57C5-4787-87DE-E979CBA17523}"
+  if xcrun simctl list devices | grep -q "$SIM"; then
+    xcrun simctl boot "$SIM" 2>/dev/null || true   # already booted is fine
+  else
+    SIM="$(xcrun simctl list devices booted | grep -Eo '[0-9A-F-]{36}' | head -1)"
+  fi
+  if [ -n "$SIM" ]; then
+    # Show it: Simulator.app, or DeviceHub.app from Xcode 27 on. Not fatal:
+    # flutter runs on a booted simulator without the window.
+    DEV_APPS="$(xcode-select -p 2>/dev/null)/../Applications"
+    open -a Simulator 2>/dev/null || open "$DEV_APPS/DeviceHub.app" 2>/dev/null || \
+      echo "Simulator $SIM booted (no Simulator window app found)."
+    HOST_DEVICE="$SIM"
+  fi
+fi
 if [ -n "${HOST_DEVICE:-}" ]; then HOST_ARGS+=(-d "$HOST_DEVICE"); fi
 
 cd apps/super_app_mobile

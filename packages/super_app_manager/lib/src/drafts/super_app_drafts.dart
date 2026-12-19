@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'draft_storage.dart';
 import 'sqlite_draft_storage.dart';
 
@@ -28,6 +29,9 @@ class DraftLimits {
 /// await SuperAppDrafts.storage.clear(miniAppId: app.id); // app removed
 /// ```
 abstract final class SuperAppDrafts {
-  static DraftStorage storage = SqliteDraftStorage();
+  // sqflite has no web database: the web build (dev only) keeps this in memory.
+  static DraftStorage storage = kIsWeb
+      ? InMemoryDraftStorage()
+      : SqliteDraftStorage();
   static DraftLimits limits = const DraftLimits();
 }

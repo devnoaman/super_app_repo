@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../capabilities/shell_context.dart';
 import '../ui/super_app_manager_ui.dart';
 import 'permission_consent_store.dart';
@@ -24,7 +25,10 @@ abstract final class SuperAppPermissions {
     'microphone',
   };
 
-  static PermissionConsentStore consent = SqlitePermissionConsentStore();
+  // sqflite has no web database: the web build (dev only) keeps this in memory.
+  static PermissionConsentStore consent = kIsWeb
+      ? InMemoryPermissionConsentStore()
+      : SqlitePermissionConsentStore();
 
   static final _inFlight = <String, Future<bool>>{};
 

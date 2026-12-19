@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:easy_debouncer/easy_debouncer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart'
     hide NumDurationExtensions;
 // import 'package:dynamic_views/extenstions.dart' hide NumDurationExtensions;

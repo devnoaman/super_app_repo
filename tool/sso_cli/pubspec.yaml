@@ -1,0 +1,10 @@
+name: sso_cli
+description: Command-line clients for Gudea mini app sign-in, playing the super app (DPoP proofs, login, consent, code). TEST TOOLS.
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  crypto: ^3.0.6
+  jose: ^0.3.6

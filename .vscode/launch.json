@@ -17,7 +17,18 @@
       "request": "launch",
       "type": "dart",
       "preLaunchTask": "adb reverse 55414",
-      "args": ["--dart-define=DEV_MINI_APP_URL=http://localhost:55414"]
+      "args": ["--dart-define=DEV_MINI_APP_URL=http://localhost:55414", "--dart-define=GUDEA_ISSUER=http://localhost:8081"]
+    },
+    {
+      // Same, on the iOS Simulator (it reaches the Mac's localhost). Start
+      // the test servers first: tool/test_backends/gudea_auth_server and
+      // events_backend, `npm start` in each.
+      "name": "super_app_mobile (iOS Simulator, test backends)",
+      "cwd": "apps/super_app_mobile",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "41AD2EB5-57C5-4787-87DE-E979CBA17523",
+      "args": ["--dart-define=DEV_MINI_APP_URL=http://localhost:55414", "--dart-define=GUDEA_ISSUER=http://localhost:8081"]
     },
     {
       "name": "camera app",

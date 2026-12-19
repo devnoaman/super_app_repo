@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:super_app_common/super_app_common.dart';
 import 'package:super_app_forms/pdf.dart' show FormPdf, FormTemplate;
@@ -139,9 +139,18 @@ class MiniAppReportDetails {
 
 /// The mini app info sheet ("About app").
 class MiniAppInfoDetails {
-  const MiniAppInfoDetails({required this.miniApp, required this.reload});
+  const MiniAppInfoDetails({
+    required this.miniApp,
+    required this.userId,
+    required this.reload,
+  });
 
   final MiniAppEntity miniApp;
+
+  /// The signed-in user. A custom info sheet must pass it to
+  /// [MiniAppInfoSheet], or its permission switches can't read or change
+  /// what this user allowed.
+  final String userId;
   final VoidCallback reload;
 }
 

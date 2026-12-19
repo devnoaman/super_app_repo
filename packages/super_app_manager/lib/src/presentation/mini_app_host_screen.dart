@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 // import 'package:shared/shared.dart';
@@ -605,9 +605,12 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     final parked = keepAlive
         ? KeepAliveRegistry.take(widget.miniApp, widget.config.userId)
         : null;
-    final deepLink = MiniAppDeepLink.normalizeRoute(widget.initialRoute);
     void apply() {
-      if (parked != null && deepLink == null) {
+      // A parked page is reused even when this open names a route: the
+      // route is delivered to the live page once it is reattached
+      // (_resumeWarm), so opening the same mini app on another page (a
+      // different shop) does not reload it.
+      if (parked != null) {
         _warm = true;
         _keepAlive = parked.keepAlive;
         _isScrolled = parked.isScrolled;
@@ -797,6 +800,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
   void _showInfo(MiniAppEntity miniApp) {
     final details = MiniAppInfoDetails(
       miniApp: miniApp,
+      userId: widget.config.userId,
       reload: _reloadMiniApp,
     );
     final custom = SuperAppManagerUi.of(context, listen: false).miniAppInfo;

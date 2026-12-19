@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
 
 import 'package:super_app_common/super_app_common.dart';
@@ -12,6 +13,8 @@ class MiniAppAuthGrant {
     required this.miniApp,
     required this.userId,
     required this.scopes,
+    this.codeChallenge,
+    this.nonce,
   });
 
   final MiniAppEntity miniApp;
@@ -19,13 +22,26 @@ class MiniAppAuthGrant {
 
   /// Already checked against the catalog's `auth_scopes` and consented to.
   final List<String> scopes;
+
+  /// [SuperAppAuthProvider.authorize] only, always set there: the S256 PKCE
+  /// challenge from the mini app's backend, already format-checked. Send it
+  /// to the identity provider as `code_challenge` with
+  /// `code_challenge_method=S256` so the code is bound to it.
+  final String? codeChallenge;
+
+  /// [SuperAppAuthProvider.authorize] only, always set there: send it as
+  /// `nonce` so the identity provider puts it in the ID token.
+  final String? nonce;
 }
 
 /// The host's link to its identity provider. Implement it with your IdP's
 /// endpoints, using the session the user signed in to the host with:
 ///
 /// - [authorize]: an OAuth authorization code for the mini app's client
-///   (`client_id` = the mini app), which its backend redeems.
+///   (`client_id` = the mini app), bound to the grant's PKCE
+///   `codeChallenge` and `nonce`, which its backend redeems with the
+///   matching verifier. Never send the user id: the identity provider takes
+///   the user from the host's session.
 /// - [accessToken]: a token whose audience is the mini app's API, e.g. via
 ///   OAuth token exchange (RFC 8693).
 ///
@@ -49,7 +65,10 @@ abstract final class SuperAppAuth {
   static SuperAppAuthProvider? provider;
 
   /// Which scopes each user allowed for each mini app.
-  static AuthConsentStore consent = SqliteAuthConsentStore();
+  // sqflite has no web database: the web build (dev only) keeps this in memory.
+  static AuthConsentStore consent = kIsWeb
+      ? InMemoryAuthConsentStore()
+      : SqliteAuthConsentStore();
 
   /// Tokens are reused until this long before they expire.
   static Duration refreshMargin = const Duration(seconds: 60);

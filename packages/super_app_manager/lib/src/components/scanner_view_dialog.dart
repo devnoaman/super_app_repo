@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:super_app_manager/src/components/check_qr_view.dart';
 import 'package:super_app_manager/src/utils/extentions.dart';
 

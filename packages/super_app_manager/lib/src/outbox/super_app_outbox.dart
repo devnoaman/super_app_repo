@@ -69,7 +69,10 @@ class OutboxChange {
 /// Requests go out while the app is running; a request queued just before
 /// the app is killed is sent on the next launch.
 abstract final class SuperAppOutbox {
-  static OutboxStorage storage = SqliteOutboxStorage();
+  // sqflite has no web database: the web build (dev only) keeps this in memory.
+  static OutboxStorage storage = kIsWeb
+      ? InMemoryOutboxStorage()
+      : SqliteOutboxStorage();
   static OutboxLimits limits = const OutboxLimits();
   static OutboxUrlPolicy allowUrl = sameHostAsMiniApp;
   static OutboxAuthorizer? authorizer;

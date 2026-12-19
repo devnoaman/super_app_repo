@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n/super_app_manager_strings.dart';
 import '../mini_app_entity/mini_app_entity.dart';

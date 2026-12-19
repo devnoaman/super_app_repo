@@ -49,6 +49,7 @@ dependencies:
   flutter_timezone: ^5.0.1
   crypto: ^3.0.6
   archive: ^4.0.7
+  material_ui: ^1.14.0
   # json_annotation: ^4.9.0
 
 dev_dependencies:

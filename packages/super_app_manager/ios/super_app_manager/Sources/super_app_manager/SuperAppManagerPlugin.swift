@@ -2,7 +2,7 @@ import Flutter
 import UIKit
 
 /// Pins mini apps as Home Screen quick actions and reports shortcut launches.
-public class SuperAppManagerPlugin: NSObject, FlutterPlugin {
+public class SuperAppManagerPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
   static let channelName = "super_app_manager/shortcuts"
   static let activityType = "io.superapp.openMiniApp"
 
@@ -15,6 +15,9 @@ public class SuperAppManagerPlugin: NSObject, FlutterPlugin {
     )
     let instance = SuperAppManagerPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
+    // UIScene lifecycle (apps with a FlutterSceneDelegate). The application
+    // delegate stays registered for host apps that have not adopted scenes.
+    registrar.addSceneDelegate(instance)
     registrar.addApplicationDelegate(instance)
     VoipCallManager.shared.attach(messenger: registrar.messenger())
   }
@@ -69,19 +72,7 @@ public class SuperAppManagerPlugin: NSObject, FlutterPlugin {
     performActionFor shortcutItem: UIApplicationShortcutItem,
     completionHandler: @escaping (Bool) -> Void
   ) {
-    SuperAppManagerPlugin.capture(shortcutItem)
-    guard let id = shortcutItem.userInfo?["miniAppId"] as? String,
-          let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
-          let url = URL(string: "superapp://s/\(encoded)") else {
-      completionHandler(false)
-      return
-    }
-    SuperAppManagerPlugin.capture(url: url)
-    if let delegate = application.delegate as? FlutterAppDelegate {
-      completionHandler(delegate.application(application, open: url, options: [:]))
-      return
-    }
-    completionHandler(true)
+    SuperAppManagerPlugin.handleShortcut(shortcutItem, completionHandler: completionHandler)
   }
 
   public func application(
@@ -91,6 +82,74 @@ public class SuperAppManagerPlugin: NSObject, FlutterPlugin {
   ) -> Bool {
     SuperAppManagerPlugin.capture(userActivity)
     return userActivity.activityType == SuperAppManagerPlugin.activityType
+  }
+
+  // MARK: - FlutterSceneLifeCycleDelegate
+
+  public func scene(
+    _ scene: UIScene,
+    willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions?
+  ) -> Bool {
+    if let options = connectionOptions {
+      if let item = options.shortcutItem {
+        SuperAppManagerPlugin.capture(item)
+      }
+      for context in options.urlContexts {
+        SuperAppManagerPlugin.capture(url: context.url)
+      }
+      for activity in options.userActivities {
+        SuperAppManagerPlugin.capture(activity)
+      }
+    }
+    VoipCallManager.shared.start()
+    // Not claiming the connection keeps the options visible to other plugins.
+    return false
+  }
+
+  public func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) -> Bool {
+    var handled = false
+    for context in URLContexts {
+      SuperAppManagerPlugin.capture(url: context.url)
+      if context.url.host == "s" { handled = true }
+    }
+    return handled
+  }
+
+  public func scene(_ scene: UIScene, continue userActivity: NSUserActivity) -> Bool {
+    SuperAppManagerPlugin.capture(userActivity)
+    return userActivity.activityType == SuperAppManagerPlugin.activityType
+  }
+
+  public func windowScene(
+    _ windowScene: UIWindowScene,
+    performActionFor shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) -> Bool {
+    SuperAppManagerPlugin.handleShortcut(shortcutItem, completionHandler: completionHandler)
+    return true
+  }
+
+  // MARK: - Shared handling
+
+  static func handleShortcut(
+    _ shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    capture(shortcutItem)
+    guard let id = shortcutItem.userInfo?["miniAppId"] as? String,
+          let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
+          let url = URL(string: "superapp://s/\(encoded)") else {
+      completionHandler(false)
+      return
+    }
+    capture(url: url)
+    let application = UIApplication.shared
+    if let delegate = application.delegate as? FlutterAppDelegate {
+      completionHandler(delegate.application(application, open: url, options: [:]))
+      return
+    }
+    completionHandler(true)
   }
 
   static func capture(_ activity: NSUserActivity) {

@@ -1,0 +1,12 @@
+{
+  "name": "gudea-sso-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TEST ONLY: the whole sign-in handoff across both test servers, over real HTTP.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "pretest": "npm --prefix ../gudea_auth_server install --silent && npm --prefix ../events_backend install --silent",
+    "test": "node --test"
+  }
+}

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../auth/super_app_auth.dart';
@@ -64,7 +64,9 @@ class _MiniAppPermissionAccessState extends State<MiniAppPermissionAccess> {
         widget.userId,
         app.id,
       );
-      return granted.containsAll({'', ...app.authScopes});
+      // On for consent to any of the scopes: the mini app can already sign
+      // in with those without a sheet, and the user must be able to revoke.
+      return granted.isNotEmpty;
     }
     return SuperAppPermissions.consent.granted(
       widget.userId,

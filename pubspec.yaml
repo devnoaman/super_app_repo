@@ -22,3 +22,5 @@ melos:
     dev:host:
       run: bash tool/dev_mini_app.sh
       description: Serve a mini app locally and run the host with a "Dev mini app" card pointing at it.
+dependencies:
+  material_ui: ^1.14.0

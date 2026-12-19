@@ -259,7 +259,7 @@ Every call returns its result or throws `ShellException(code, message)`:
 | `openUri(uri)` | `launchUri` | `uri` | `bool` |
 | `drafts(service).save/get/list/delete/clear`, `listAllDrafts()`, `clearAllDrafts()` | `saveDraft`, `getDraft`, `listDrafts`, `deleteDraft`, `clearDrafts` | `drafts` | `DraftInfo` / `Draft?` / `List` / `bool` / `int` |
 | `enqueueRequest`, `listOutbox`, `removeOutboxItem`, `flushOutbox` | same names | `outbox` | `OutboxItem` / `List` / `bool` / `int` |
-| `authorize({scopes})` | `authorize` | `auth` | `AuthCode` |
+| `authorize({scopes, codeChallenge, nonce})` | `authorize` | `auth` | `AuthCode` |
 | `getAccessToken({scopes})` | `getAccessToken` | `auth` | `AccessToken` |
 | `scheduleAlarm`, `cancelAlarm`, `listAlarms` | same names | `alarm` | `ScheduledAlarm` / `bool` / `List` |
 | `setCallActive(bool)` | `setCallActive` | `microphone` | `void` |
@@ -294,7 +294,7 @@ try {
 
 - **Drafts** (unfinished forms): stored by the host per user, mini app, service and id. Autosave with a ~600 ms debounce and delete after submit. Use `ttl:` for expiry and `schemaVersion:` for migrations. Limits: 512 KB per draft, 200 drafts per user per mini app. Don't keep files in drafts; save them with `saveFile` and store the name.
 - **Outbox** (requests that must eventually reach the server): sent now if possible, otherwise retried with backoff from 5 s up to 1 h, honoring `Retry-After`, up to 8 attempts, even after the mini app closes. Same-`service` requests are sent in order. An `Idempotency-Key` header (the item id) is added unless you set one. A 2xx response means `sent`; 408, 429 and 5xx are retried; any other 4xx is `failed`. By default a mini app may only queue requests to its own host and its subdomains. Headers are stored as given, so a queued token can expire; queue again with a fresh token if it fails with 401.
-- **SSO**: the user signs in to the Super App once, and mini apps never show a login screen. `authorize(scopes:)` returns a one-time code for **your backend** to redeem server to server (preferred). `getAccessToken(scopes:)` returns a short-lived token for your API (when there's no backend); the host caches it. The first request per user, mini app and scope set shows a consent sheet; afterwards it's silent. `sessionChanges` emits the new user id, or `null` on sign-out; drop local session data then. Outside the Super App, use your own login redirect.
+- **SSO**: the user signs in to the Super App once, and mini apps never show a login screen. `authorize(scopes:, codeChallenge:, nonce:)` returns a one-time code for **your backend** to redeem server to server (preferred). Your backend starts each login: it keeps a PKCE verifier and a nonce and gives the frontend only the S256 challenge and the nonce; it redeems the code with the verifier and checks the ID token's nonce. Missing or malformed values fail with `invalidRequest`. On any failure, start a new login; never reuse a code. `getAccessToken(scopes:)` returns a short-lived token for your API (when there's no backend); the host caches it. The first request per user, mini app and scope set shows a consent sheet; afterwards it's silent. `sessionChanges` emits the new user id, or `null` on sign-out; drop local session data then. Outside the Super App, use your own login redirect.
 - **Deep links**: `superapp://m/<miniAppId>/<route>?query#fragment` (the scheme is per host, `SuperAppHost.deepLinkScheme`). On a cold open the route arrives as `shell.launchRoute`; while the mini app is open it arrives as `NavigateEvent`. Routes are validated: a single leading `/`, no scheme or host, no backslashes or control characters, at most 2048 characters. Treat them as user input.
 - **Home Screen shortcuts**: host-owned (`SuperAppShortcuts.pin`), not a mini-app capability. URI is `superapp://s/<miniAppId>` — host `s` is never a launch route. Native pin lives in the `super_app_manager` plugin. Android pins a launcher shortcut; iOS adds a Home Screen quick action (long-press the Super App icon); macOS is unsupported. A cold tap skips Super App Home and opens that mini app full screen (`LoadingMiniAppScreen` splash). Close returns to Super App Home.
 - **Online status**: `shell.isOnline`, updated through config pushes.
@@ -362,7 +362,7 @@ Payloads and results (`data`) per `op`. Times are epoch milliseconds and bytes a
 | `enqueueRequest` | `{url, method, headers, body, service, id?, maxAttempts?}` | `{id, service, method, url, status: "pending"\|"sent"\|"failed", attempts, createdAt, updatedAt, nextAttemptAt, lastError, responseStatus, responseBody}` |
 | `listOutbox` / `flushOutbox` | `{service}` | list of items / pending count |
 | `removeOutboxItem` | `{id}` | boolean |
-| `authorize` | `{scopes: [...]}` | `{code, expiresAt, scopes}` |
+| `authorize` | `{scopes: [...], codeChallenge, codeChallengeMethod: 'S256', nonce}` | `{code, expiresAt, scopes}` |
 | `getAccessToken` | `{scopes: [...]}` | `{token, tokenType, expiresAt, scopes}` |
 | `setCallActive` | `true` \| `false` | `null` |
 | `reportIncomingCall` / `reportOutgoingCall` | `{callId, callerName, handle?, hasVideo?, route?, payload?}` | `null` |
