@@ -140,8 +140,11 @@ class GetAccessTokenHandler extends CapabilityHandler<AuthRequest, AccessToken>
     final grant = await grantFor(ctx, request);
     final cached = SuperAppAuth.cachedToken(grant);
     if (cached != null) return cached;
-    if (!SuperAppConnectivity.isOnline.value) {
-      throw const ShellException(ShellErrorCode.failed, '');
+    // The cached state can be stale (iOS reports "none" for a moment after
+    // a network change), so ask the platform again before refusing.
+    if (!SuperAppConnectivity.isOnline.value &&
+        !await SuperAppConnectivity.check()) {
+      throw const ShellException(ShellErrorCode.failed, 'offline');
     }
     final token = await SuperAppAuth.provider!.accessToken(grant);
     SuperAppAuth.cacheToken(grant, token);
