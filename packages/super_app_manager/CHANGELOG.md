@@ -1,5 +1,7 @@
 ## Unreleased
 
+* `payment` permission name and icon, and exports of `HostButton`, `HostTone`,
+  `MiniAppMark` and `ShellColor`, for the new `super_app_payments` package.
 * A page that loads but never calls the shell bridge (a mini app built
   without `super_app_bridge`) is shown after
   `MiniAppHostController.handshakeTimeout` (8 s) instead of staying on the

@@ -12,6 +12,10 @@
 #                     Events backend (:8082) from tool/test_backends, and point
 #                     the host's sign-in at them (real SSO handoff, end to end).
 #                     The host signs in as the demo user 07700000000.
+#   PAYMENTS=1        also start the test payments server (:8083) with a fake
+#                     gateway. PAYMENTS=zaincash adds ZainCash's test
+#                     environment, PAYMENTS=qicard QiCard's, PAYMENTS=all
+#                     both. Pay from the mini app's "Payment" card.
 #
 # The host runs in the foreground (r / R work as usual). The mini app runs in
 # the background; reload it with:
@@ -62,11 +66,32 @@ if [ "${TEST_BACKENDS:-}" = "1" ]; then
   EVENTS_JOB=$!
 fi
 
+PAYMENTS_JOB=""
+if [ -n "${PAYMENTS:-}" ]; then
+  case "$PAYMENTS" in
+    1) PAYMENTS_ARGS=(bin/serve.js) ;;
+    zaincash) PAYMENTS_ARGS=(--env-file=zaincash-uat.env bin/serve.js) ;;
+    qicard) PAYMENTS_ARGS=(--env-file=qicard-uat.env bin/serve.js) ;;
+    all) PAYMENTS_ARGS=(--env-file=zaincash-uat.env --env-file=qicard-uat.env bin/serve.js) ;;
+    *) echo "PAYMENTS must be 1, zaincash, qicard or all." >&2; kill "$MINI_APP_JOB" 2>/dev/null || true; exit 1 ;;
+  esac
+  if curl -s -o /dev/null "http://localhost:8083"; then
+    echo "Port 8083 is already in use; stop that server first." >&2
+    kill "$MINI_APP_JOB" 2>/dev/null || true
+    exit 1
+  fi
+  echo "Starting test payments server :8083 (log: /tmp/test-payments.log)"
+  (cd tool/test_backends/payments_server && \
+    exec node "${PAYMENTS_ARGS[@]}") >/tmp/test-payments.log 2>&1 &
+  PAYMENTS_JOB=$!
+fi
+
 cleanup() {
   if [ -f "$PID_FILE" ]; then kill "$(cat "$PID_FILE")" 2>/dev/null || true; fi
   kill "$MINI_APP_JOB" 2>/dev/null || true
   if [ -n "$GUDEA_JOB" ]; then kill "$GUDEA_JOB" 2>/dev/null || true; fi
   if [ -n "$EVENTS_JOB" ]; then kill "$EVENTS_JOB" 2>/dev/null || true; fi
+  if [ -n "$PAYMENTS_JOB" ]; then kill "$PAYMENTS_JOB" 2>/dev/null || true; fi
   rm -f "$PID_FILE"
 }
 trap cleanup EXIT INT TERM
@@ -93,12 +118,18 @@ if command -v adb >/dev/null; then
       adb -s "$d" reverse tcp:8081 tcp:8081 >/dev/null
       adb -s "$d" reverse tcp:8082 tcp:8082 >/dev/null
     fi
+    if [ -n "$PAYMENTS_JOB" ]; then
+      adb -s "$d" reverse tcp:8083 tcp:8083 >/dev/null
+    fi
   done
 fi
 
 HOST_ARGS=(--dart-define="DEV_MINI_APP_URL=http://localhost:$PORT")
 if [ -n "$GUDEA_JOB" ]; then
   HOST_ARGS+=(--dart-define="GUDEA_ISSUER=http://localhost:8081")
+fi
+if [ -n "$PAYMENTS_JOB" ]; then
+  HOST_ARGS+=(--dart-define="PAYMENTS_URL=http://localhost:8083")
 fi
 if [ -z "${HOST_DEVICE:-}" ] && command -v xcrun >/dev/null; then
   # Default to the iOS Simulator: it reaches the Mac's localhost (a real

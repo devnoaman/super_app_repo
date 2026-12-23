@@ -54,6 +54,10 @@ export './src/presentation/host_chrome.dart'
         showHostDialog,
         HostSheet,
         HostDialogCard,
+        HostButton,
+        HostTone,
+        MiniAppMark,
+        ShellColor,
         ShellSplitBar;
 export './src/typedefs/host_screen_typedefs.dart';
 export './src/debug/bridge_debugger.dart' show BridgeDebugger;

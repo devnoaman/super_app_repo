@@ -959,7 +959,7 @@ packages:
     source: hosted
     version: "0.13.0"
   material_ui:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: material_ui
       sha256: "78e38fa3f51c5210da9f4880a5ced6104286d03bec9852bc36339f204e80c626"
@@ -1419,6 +1419,13 @@ packages:
       url: "https://github.com/devnoaman/sub_app_core.git"
     source: git
     version: "0.0.1+3"
+  super_app_bridge:
+    dependency: transitive
+    description:
+      path: "../../packages/super_app_bridge"
+      relative: true
+    source: path
+    version: "0.0.1"
   super_app_common:
     dependency: transitive
     description:
@@ -1444,6 +1451,13 @@ packages:
     dependency: "direct main"
     description:
       path: "../../packages/super_app_manager"
+      relative: true
+    source: path
+    version: "0.0.1"
+  super_app_payments:
+    dependency: "direct main"
+    description:
+      path: "../../packages/super_app_payments"
       relative: true
     source: path
     version: "0.0.1"

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' as material_ui;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:super_app_mobile/features/app_config/app_config_provider.dart';
 import 'package:super_app_mobile/features/auth/demo_auth_provider.dart';
@@ -11,6 +12,7 @@ import 'package:super_app_dpop/super_app_dpop.dart';
 import 'package:super_app_mobile/features/deep_links/deep_link_handler.dart';
 import 'package:super_app_mobile/features/deep_links/shortcut_launch_gate.dart';
 import 'package:super_app_manager/super_app_manager.dart';
+import 'package:super_app_payments/host.dart';
 import 'package:super_app_mobile/features/home/presentation/home_screen.dart';
 import 'package:super_app_mobile/features/shell/super_app_shell_ui.dart';
 
@@ -33,6 +35,21 @@ Future<void> main() async {
   SuperAppAuth.provider = gudeaIssuer.isEmpty
       ? DemoAuthProvider()
       : await _gudeaProvider(gudeaIssuer);
+
+  // With `--dart-define=PAYMENTS_URL=http://localhost:8083`, mini apps can
+  // ask for payments through tool/test_backends/payments_server. Debug only:
+  // that server believes any user id. A real host sends its session here.
+  const paymentsUrl = String.fromEnvironment('PAYMENTS_URL');
+  if (kDebugMode && paymentsUrl.isNotEmpty) {
+    SuperAppPayments.install(
+      provider: HttpPaymentProvider(
+        baseUrl: Uri.parse(paymentsUrl),
+        authHeaders: (grant, method, url) async => {
+          'authorization': 'Bearer test-user:${grant.userId}',
+        },
+      ),
+    );
+  }
 
   if (kDebugMode) {
     WakelockPlus.enable();
@@ -120,6 +137,9 @@ class _SuperAppState extends ConsumerState<SuperApp> {
       localizationsDelegates: [
         const SuperAppManagerLocalizations(),
         GlobalMaterialLocalizations.delegate,
+        // The packages' own sheets and pages use material_ui, which looks
+        // up its own strings and asserts without them.
+        material_ui.GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
@@ -136,7 +156,12 @@ class _SuperAppState extends ConsumerState<SuperApp> {
       //
       builder: (context, child) => SuperAppManagerUiScope(
         ui: SuperAppShellUi.manager,
-        child: child ?? const SizedBox.shrink(),
+        // material_ui has its own Theme; without one here the packages'
+        // sheets stay light in dark mode.
+        child: material_ui.Theme(
+          data: material_ui.ThemeData(brightness: Theme.of(context).brightness),
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       home: _home,
     );

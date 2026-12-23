@@ -20,10 +20,13 @@ dependencies:
     path: ../../packages/shared
   super_app_manager:
     path: ../../packages/super_app_manager
+  super_app_payments:
+    path: ../../packages/super_app_payments
   super_app_dpop:
     path: ../../packages/super_app_dpop
     
 
+  material_ui: ^1.14.0
   flutter_riverpod: ^3.3.1
   http: ^1.5.0
   jose: ^0.3.6
