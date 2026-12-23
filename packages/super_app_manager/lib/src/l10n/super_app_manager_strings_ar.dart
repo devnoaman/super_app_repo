@@ -201,6 +201,11 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
   @override
   String get unauthorizedVersionTitle => 'يلزم تحديث';
   @override
+  String get unauthorizedInsecureTitle => 'الاتصال غير آمن';
+  @override
+  String get unauthorizedInsecureMessage =>
+      'هذا التطبيق لا يستخدم اتصالاً آمناً، لذلك لم يتم فتحه.';
+  @override
   String get unauthorizedApiKeyMessage =>
       'مفتاحه غير صالح. اطلب من الناشر إصداراً محدّثاً.';
   @override

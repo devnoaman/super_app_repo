@@ -201,6 +201,11 @@ class SuperAppManagerStringsEn extends SuperAppManagerStrings {
   @override
   String get unauthorizedVersionTitle => 'Update required';
   @override
+  String get unauthorizedInsecureTitle => 'Connection not secure';
+  @override
+  String get unauthorizedInsecureMessage =>
+      'This app doesn\'t use a secure connection, so it was not opened.';
+  @override
   String get unauthorizedApiKeyMessage =>
       "Its key isn't valid. Ask the publisher for an update.";
   @override

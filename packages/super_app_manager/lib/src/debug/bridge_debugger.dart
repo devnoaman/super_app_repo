@@ -147,10 +147,17 @@ extension BridgeDebugControllerX on InAppWebViewController {
     );
   }
 
-  /// [evaluateJavascript] that logs each native -> web event push.
-  Future<dynamic> sendToMiniApp({required String source}) {
+  /// [evaluateJavascript] that logs each native -> web event push. It only
+  /// reaches a page of the mini app's own origin ([BridgeOriginPolicy.guard]).
+  /// [source] must be one expression.
+  Future<dynamic> sendToMiniApp({required String source}) async {
+    final policy = BridgeOriginPolicy.of(this);
+    if (policy == null || policy.origins.isEmpty) {
+      BridgeDebugger._log(_miniAppName, '✗ push dropped: no origin policy');
+      return null;
+    }
     BridgeDebugger._log(_miniAppName, '⇢ ${BridgeDebugger._short(source)}');
-    return evaluateJavascript(source: source);
+    return evaluateJavascript(source: policy.guard(source));
   }
 
   String get _miniAppName => BridgeDebugger._appNames[this] ?? 'unknown';

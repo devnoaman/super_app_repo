@@ -338,8 +338,8 @@ export class EventsBackend {
   }
 }
 
-/** Starts the backend on `port` (0 = any free port). Resolves to the http.Server. */
-export function serveEvents(backend, port, host) {
+/** Starts the backend on `port` (0 = any free port). This machine only. Resolves to the http.Server. */
+export function serveEvents(backend, port, host = '127.0.0.1') {
   return new Promise((resolve) => {
     const httpServer = http.createServer(backend.handler);
     httpServer.listen(port, host, () => resolve(httpServer));

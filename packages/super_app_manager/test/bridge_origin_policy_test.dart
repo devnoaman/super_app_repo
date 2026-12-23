@@ -54,6 +54,14 @@ void main() {
     }
   });
 
+  test('pushes check the page they run in', () {
+    final source = policy.guard('fn(1)');
+    expect(source, endsWith('&&(fn(1))'));
+    for (final origin in policy.origins) {
+      expect(source, contains('==="$origin"'));
+    }
+  });
+
   test('default ports normalise away', () {
     expect(
       BridgeOriginPolicy.originOf(Uri.parse('https://events.example.com:443/')),

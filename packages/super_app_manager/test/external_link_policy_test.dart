@@ -29,6 +29,10 @@ void main() {
     expect(ext('whatsapp://send?text=hi'), isTrue);
   });
 
+  test('leaving https on the same host is external', () {
+    expect(ext('http://emenu.gudea.gov.iq/app/'), isTrue);
+  });
+
   test('localhost dev server', () {
     final dev = ExternalLinkPolicy(Uri.parse('http://localhost:55414'));
     expect(dev.isExternal(Uri.parse('http://localhost:55414/#/x')), isFalse);

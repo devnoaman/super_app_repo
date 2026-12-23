@@ -12,6 +12,10 @@ class PaymentStrings {
   String get processing => 'Processing…';
   String get close => 'Close';
   String get done => 'Done';
+  String get open => 'Open';
+
+  /// The payment page wants to continue in a bank or wallet app.
+  String openAppQuestion(String site) => '$site wants to open another app';
   String get tryAgain => 'Try again';
 
   /// The sheet was opened for an order with a payment already running.
@@ -49,6 +53,10 @@ class PaymentStringsAr extends PaymentStrings {
   String get close => 'إغلاق';
   @override
   String get done => 'تم';
+  @override
+  String get open => 'فتح';
+  @override
+  String openAppQuestion(String site) => 'يريد $site فتح تطبيق آخر';
   @override
   String get tryAgain => 'حاول مرة أخرى';
   @override

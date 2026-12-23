@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:super_app_common/super_app_common.dart';
 import 'package:super_app_forms/pdf.dart' show FormPdf, FormTemplate;
 
@@ -462,10 +461,9 @@ class SuperAppManagerUi {
 
   Future<GeoPoint?> promptPickLocation(BuildContext context) async {
     if (pickLocation != null) return pickLocation!(context);
-    final picked = await Navigator.of(context).push<LatLng?>(
-      MaterialPageRoute(builder: (_) => GetCurrentLocation()),
+    return Navigator.of(context).push<GeoPoint>(
+      MaterialPageRoute(builder: (_) => const GetCurrentLocation()),
     );
-    return picked == null ? null : GeoPoint(picked.latitude, picked.longitude);
   }
 }
 

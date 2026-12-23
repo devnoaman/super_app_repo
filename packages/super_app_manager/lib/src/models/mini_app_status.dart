@@ -16,6 +16,9 @@ class Verified extends MiniAppStatus {}
 enum UnauthorizedReason {
   apiKey,
   version,
+
+  /// The catalog address isn't https (release builds).
+  insecure,
 }
 
 class Unauthorized extends MiniAppStatus {

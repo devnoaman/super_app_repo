@@ -89,6 +89,18 @@ test('a refund refused with HTTP 200 is refused', async () => {
   await assert.rejects(refund(), GatewayRefused);
 });
 
+test('a refusal on a retry stays open for a person', async () => {
+  const again = { firstTriedAt: clock, lastTriedAt: clock };
+  clock += 121_000;
+  answers['/reversals'] = () => [200, []];
+  for (const answer of [[200, { status: 'FAILED', errorMessage: 'already reversed' }], [400, { code: 'PGW-043' }]]) {
+    answers['/reverse'] = () => answer;
+    await assert.rejects(refund(again), (e) => !(e instanceof GatewayRefused) && /by hand/.test(e.message));
+  }
+  answers['/reversals'] = () => [403, {}];
+  await assert.rejects(refund(again), (e) => !(e instanceof GatewayRefused));
+});
+
 test('a retried refund looks first and never pays twice', async () => {
   const firstTriedAt = clock;
   const retry = () => refund({ firstTriedAt, lastTriedAt: firstTriedAt });

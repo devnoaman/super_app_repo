@@ -34,7 +34,6 @@ dependencies:
     path: ../super_app_forms
   printing: ^5.14.2
   geolocator: ^14.0.2
-  google_maps_flutter: ^2.13.1
   easy_debouncer: ^0.0.2
   url_launcher: ^6.3.2
   path_provider: ^2.1.5
@@ -50,6 +49,8 @@ dependencies:
   crypto: ^3.0.6
   archive: ^4.0.7
   material_ui: ^1.14.0
+  flutter_map: ^8.4.0
+  latlong2: ^0.10.1
   # json_annotation: ^4.9.0
 
 dev_dependencies:

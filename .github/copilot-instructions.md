@@ -22,7 +22,7 @@ This is a **Melos-managed Flutter monorepo** implementing a "Super App" architec
 3. **`super_app_manager`** (Heavy Implementation)
    - Native feature implementation: `AppOperations` registry for platform actions
    - Hosts Mini Apps: `MiniAppHostScreen` wraps web apps in `InAppWebView`
-   - Aggregates native plugins: `image_picker`, `mobile_scanner`, `geolocator`, `google_maps_flutter`, `permission_handler`
+   - Aggregates native plugins: `image_picker`, `mobile_scanner`, `geolocator`, `flutter_map` (OpenStreetMap), `permission_handler`
    - Required for standalone mobile Mini App development; optional for Super App
 
 ### Platform Behavior

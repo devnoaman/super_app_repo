@@ -1,5 +1,4 @@
 import Flutter
-import GoogleMaps
 import UIKit
 import UserNotifications
 
@@ -9,8 +8,6 @@ import UserNotifications
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GMSServices.provideAPIKey("AIzaSyCtgXbHLHJGbOpF_vaufA11Oa9ODMn1aKc")
-
     if #available(iOS 10.0, *) {
       UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
     }

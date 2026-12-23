@@ -18,7 +18,7 @@ const FIRST = 400;
 async function call(method, path, key, body) {
   const res = await fetch(base + path, {
     method,
-    headers: { authorization: 'Bearer test-demo', ...(key && { 'idempotency-key': key }) },
+    headers: { authorization: 'Bearer test-key-demo-0000', ...(key && { 'idempotency-key': key }) },
     body: body && JSON.stringify(body),
   }).catch(() => stop(`No server at ${base}. Start it first.`));
   return { http: res.status, ...(await res.json()) };

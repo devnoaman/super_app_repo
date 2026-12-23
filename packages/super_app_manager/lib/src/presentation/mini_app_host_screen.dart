@@ -26,6 +26,7 @@ import 'package:super_app_manager/src/offline/super_app_connectivity.dart';
 import 'package:super_app_manager/src/offline/super_app_offline.dart';
 import 'package:super_app_manager/src/outbox/super_app_outbox.dart';
 import 'package:super_app_manager/src/utils/bridge_origin_policy.dart';
+import 'package:super_app_manager/src/utils/secure_url.dart';
 import 'package:super_app_manager/src/utils/external_link_policy.dart';
 import 'package:super_app_manager/src/utils/web_user_events.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -511,9 +512,14 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     BridgeDebugger.opening(widget.miniApp.name);
     BridgeDebugger.enableWebContentsDebugging();
     SuperAppConnectivity.isOnline.addListener(_pushConfig);
-    if (!widget.miniApp.meetsRequiredVersion) {
-      KeepAliveRegistry.evict(widget.miniApp.id, 'required version');
-      _host.refuse(UnauthorizedReason.version);
+    final refused = !isSecureUrl(Uri.tryParse(widget.miniApp.url))
+        ? UnauthorizedReason.insecure
+        : !widget.miniApp.meetsRequiredVersion
+        ? UnauthorizedReason.version
+        : null;
+    if (refused != null) {
+      KeepAliveRegistry.evict(widget.miniApp.id, refused.name);
+      _host.refuse(refused);
       SuperAppOutbox.start();
       return;
     }

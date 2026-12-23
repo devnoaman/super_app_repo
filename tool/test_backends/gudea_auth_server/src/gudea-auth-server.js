@@ -954,8 +954,8 @@ function parseScopes(value) {
   return new Set(String(value ?? '').split(' ').map((s) => s.trim()).filter(Boolean));
 }
 
-/** Starts the server on `port` (0 = any free port). Resolves to the http.Server. */
-export function serveGudea(server, port, host) {
+/** Starts the server on `port` (0 = any free port). This machine only. Resolves to the http.Server. */
+export function serveGudea(server, port, host = '127.0.0.1') {
   return new Promise((resolve) => {
     const httpServer = http.createServer(server.handler);
     httpServer.listen(port, host, () => resolve(httpServer));

@@ -83,7 +83,7 @@ class CapabilityRegistry {
       return ShellEnvelope.failure(e.code, e.message);
     } catch (e, st) {
       debugPrint('CapabilityRegistry: "$op" failed: $e\n$st');
-      return ShellEnvelope.failure(ShellErrorCode.failed, '$e');
+      return ShellEnvelope.failure(ShellErrorCode.failed, '"$op" failed');
     }
   }
 }
