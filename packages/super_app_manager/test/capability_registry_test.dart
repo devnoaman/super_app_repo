@@ -96,7 +96,12 @@ void main() {
     ]);
     expect(
       _call(registry, Capabilities.scanQr, null),
-      _shellError(ShellErrorCode.failed),
+      throwsA(
+        isA<ShellException>()
+            .having((e) => e.code, 'code', ShellErrorCode.failed)
+            // Host internals stay in the host's log.
+            .having((e) => e.message, 'message', isNot(contains('boom'))),
+      ),
     );
     expect(
       _call(registry, Capabilities.launchUri, Uri.parse('https://x.y')),

@@ -3,16 +3,27 @@
 // the merchant key, knows the user from its own session, and sets the price.
 
 const PRICE = 1000;
-const isLocal = (origin) => /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin ?? '');
+const isLocal = (host) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? '');
+const hostOf = (origin) => /^http:\/\/(.+)$/.exec(origin)?.[1];
 
-export function demoShopHandler({ payments, miniAppId, next }) {
+/** `publicHost`: accepted besides localhost, for a tunnel. */
+export function demoShopHandler({ payments, miniAppId, next, publicHost }) {
   let count = 0;
   return async (req, res) => {
+    // Web pages the developer has open can reach this server too: refuse a
+    // site whose name was pointed at 127.0.0.1, and other sites' requests.
+    const { host, origin } = req.headers;
+    const foreign = !isLocal(host) && host !== publicHost;
     const url = new URL(req.url, 'http://localhost');
-    if (!url.pathname.startsWith('/demo-shop/')) return next(req, res);
+    const isShop = url.pathname.startsWith('/demo-shop/');
+    if (foreign || (isShop && origin && !isLocal(hostOf(origin)))) {
+      res.writeHead(403, { 'content-type': 'application/json' });
+      return res.end('{"error":"forbidden"}');
+    }
+    if (!isShop) return next(req, res);
     const headers = { 'content-type': 'application/json', 'cache-control': 'no-store', vary: 'origin' };
-    if (isLocal(req.headers.origin)) {
-      headers['access-control-allow-origin'] = req.headers.origin;
+    if (origin) {
+      headers['access-control-allow-origin'] = origin;
       headers['access-control-allow-headers'] = 'content-type';
     }
     const reply = (status, body) => {

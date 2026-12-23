@@ -755,11 +755,32 @@ While parked, capabilities that show UI (pickers, scanner, consent, save file) f
 
 ---
 
+## 🗺️ Location Picker
+
+`shell.pickLocation()` shows an OpenStreetMap map (`flutter_map`). No key or native setup is needed. In the host's `main()`:
+
+```dart
+SuperAppMap.userAgent = 'com.acmebank.superapp'; // null uses SuperAppHost.id
+SuperAppMap.tileUrl = 'https://tiles.example.com/{z}/{x}/{y}.png';
+SuperAppMap.attribution = '© My provider © OpenStreetMap contributors';
+```
+
+The default tiles come from OpenStreetMap's own volunteer-run server. Read its [tile policy](https://operations.osmfoundation.org/policies/tiles/) and use a provider or your own tile server for a published app.
+
+---
+
 ## 🔒 Bridge Origin Policy
 
 Bridge handlers only answer the mini app's own page. `MiniAppHostScreen` sets `javaScriptHandlersForMainFrameOnly` and `javaScriptHandlersOriginAllowList` (from `flutter_inappwebview` 6.2.0-beta.3), and every handler also checks `BridgeOriginPolicy.allows`. Calls from iframes or from other origins (e.g. after a redirect) throw `Bridge access denied`. The Dart check is required because iOS ignores `javaScriptHandlersForMainFrameOnly` in this beta.
 
 Allowed origins are the mini app's `url` and, for offline bundles, the local bundle origin (`miniapp://<key>` on iOS, `https://<key>.miniapp.internal` on Android).
+
+Pushes from the host (config, events, call actions) check the page's origin too, inside the page, so a page that navigated elsewhere never receives them.
+
+Also enforced:
+
+- Release builds only open mini apps whose `url` is https, and don't allow plain http at all. Debug builds do, for dev servers.
+- `launchUri` opens web, phone, mail, SMS and map links. Links to other apps or mini apps ask the user first. `javascript:`, `data:`, `file:`, `content:` and `intent:` are refused.
 
 ---
 

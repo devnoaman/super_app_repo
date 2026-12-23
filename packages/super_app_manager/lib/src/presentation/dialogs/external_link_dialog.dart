@@ -30,7 +30,8 @@ class _ExternalLinkDialog extends StatelessWidget {
     final muted = Theme.of(
       context,
     ).colorScheme.onSurface.withValues(alpha: 0.55);
-    final target = uri.host.isNotEmpty ? uri.host : uri.toString();
+    final isWeb = uri.isScheme('https') || uri.isScheme('http');
+    final target = isWeb ? uri.host : uri.toString();
 
     return HostDialogCard(
       footer: ShellSplitBar(

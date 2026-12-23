@@ -1,5 +1,13 @@
 ## Unreleased
 
+* The location picker uses OpenStreetMap (`flutter_map`) instead of Google
+  Maps. Remove the Maps key and `GMSServices` from your host. `SuperAppMap`
+  sets the tile server, user agent and credit.
+* Security: release builds refuse mini apps whose `url` isn't https; host
+  pushes only reach the mini app's own origin; `launchUri` refuses code, file
+  and intent links and asks before opening other apps; an https page's link to
+  http counts as external; mini apps no longer see the text of host errors.
+* `isSecureUrl` for hosts that check their own URLs.
 * `payment` permission name and icon, and exports of `HostButton`, `HostTone`,
   `MiniAppMark` and `ShellColor`, for the new `super_app_payments` package.
 * A page that loads but never calls the shell bridge (a mini app built

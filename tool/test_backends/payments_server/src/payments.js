@@ -30,6 +30,15 @@ const sameSecret = (a, b) => timingSafeEqual(sha256(a), sha256(b));
 const FIRST_CHECK_MS = 120_000;
 const NEXT_CHECK_MS = 60_000;
 
+/** For references, user ids and idempotency keys. */
+const MAX_ID = 200;
+/** For API keys and webhook secrets. Make them with `openssl rand -hex 32`. */
+const MIN_SECRET = 16;
+
+const isId = (value) => typeof value === 'string' && value.length > 0 && value.length <= MAX_ID;
+/** Control characters, line breaks, and the ones that reorder text. */
+const HIDDEN = /[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/;
+
 /** Statuses the customer can still pay from. */
 const PAYABLE = new Set(['open', 'failed', 'processing']);
 
@@ -53,9 +62,11 @@ export class Payments {
       if (!['direct', 'platform'].includes(m.settlement)) throw new Error(`${m.miniAppId}: settlement must be direct or platform`);
       const feeBps = m.feeBps ?? 0;
       if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > 10_000) throw new Error(`${m.miniAppId}: bad feeBps`);
+      checkMerchant(m, this.merchants);
       checkAccounts(m.miniAppId, m);
       this.merchants.set(m.miniAppId, { ...m, feeBps });
     }
+    if (HIDDEN.test(platform.name)) throw new Error('platform: bad name');
     checkAccounts('platform', platform);
     this.gateways = new Map(gateways.map((g) => [g.id, g]));
     Object.assign(this, { platform, returnUrl, now, send, ttlMs });
@@ -78,11 +89,11 @@ export class Payments {
   createOrder(merchant, input, idempotencyKey) {
     const { amount, currency, decimals, orderRef, userId, description = '' } = input ?? {};
     if (!Number.isSafeInteger(amount) || amount <= 0) fail(400, 'invalid_amount');
-    if (!/^[A-Z]{3}$/.test(currency ?? '')) fail(400, 'invalid_currency');
+    if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) fail(400, 'invalid_currency');
     if (!Number.isInteger(decimals) || decimals < 0 || decimals > 3) fail(400, 'invalid_decimals');
-    if (typeof userId !== 'string' || !userId) fail(400, 'invalid_user');
-    if (typeof orderRef !== 'string' || !orderRef) fail(400, 'invalid_order_ref');
-    if (typeof description !== 'string' || description.length > 200) fail(400, 'invalid_description');
+    if (!isId(userId)) fail(400, 'invalid_user');
+    if (!isId(orderRef)) fail(400, 'invalid_order_ref');
+    if (typeof description !== 'string' || description.length > 200 || HIDDEN.test(description)) fail(400, 'invalid_description');
     return this.#once(`order:${merchant.miniAppId}`, idempotencyKey, [amount, currency, decimals, orderRef, userId, description], () => {
       const order = {
         id: newId('pay'), miniAppId: merchant.miniAppId, amount, currency, decimals, orderRef, userId, description,
@@ -337,6 +348,7 @@ export class Payments {
 
   #once(scope, key, input, create) {
     if (typeof key !== 'string' || !key) fail(400, 'idempotency_key_required');
+    if (key.length > MAX_ID) fail(400, 'idempotency_key_too_long');
     const mapKey = JSON.stringify([scope, key]);
     const fingerprint = JSON.stringify(input);
     const seen = this.idempotency.get(mapKey);
@@ -357,6 +369,15 @@ export class Payments {
       if (this.locks.get(id) === settled) this.locks.delete(id);
     }
   }
+}
+
+function checkMerchant({ miniAppId, payeeName, apiKey, webhookSecret }, others) {
+  for (const [name, value] of Object.entries({ apiKey, webhookSecret })) {
+    if (typeof value !== 'string' || value.length < MIN_SECRET) throw new Error(`${miniAppId}: ${name} must have at least ${MIN_SECRET} characters`);
+  }
+  if (others.has(miniAppId)) throw new Error(`${miniAppId}: listed twice`);
+  if ([...others.values()].some((m) => m.apiKey === apiKey)) throw new Error(`${miniAppId}: another merchant has the same apiKey`);
+  if (typeof payeeName !== 'string' || !payeeName || HIDDEN.test(payeeName)) throw new Error(`${miniAppId}: bad payeeName`);
 }
 
 function allAccounts({ accounts = {}, retiredAccounts = {} }, gatewayId) {

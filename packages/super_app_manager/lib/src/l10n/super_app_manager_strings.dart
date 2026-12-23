@@ -141,6 +141,8 @@ abstract class SuperAppManagerStrings {
   String get unauthorizedVersionTitle;
   String get unauthorizedApiKeyMessage;
   String get unauthorizedVersionMessage;
+  String get unauthorizedInsecureTitle;
+  String get unauthorizedInsecureMessage;
   String get unauthorizedApiKeyBadge;
   String get unauthorizedVersionBadge;
   String get errorDetails;

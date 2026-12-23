@@ -27,6 +27,8 @@ Future<void> main() async {
 
   SuperAppHost.id = (await PackageInfo.fromPlatform()).packageName;
   SuperAppHost.deepLinkScheme = deepLinkScheme;
+  // OpenStreetMap blocks `com.example...`, this demo's app id.
+  SuperAppMap.userAgent = 'io.github.devnoaman.super_app_repo';
   // With `--dart-define=GUDEA_ISSUER=http://localhost:8081`, mini app
   // sign-in goes to that Gudea auth server (the Node test one in
   // tool/test_backends/gudea_auth_server). Without it, DemoAuthProvider's

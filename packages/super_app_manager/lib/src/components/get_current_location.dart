@@ -1,21 +1,29 @@
 import 'dart:async';
 import 'dart:developer';
 
-import 'package:easy_debouncer/easy_debouncer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart'
     hide NumDurationExtensions;
-// import 'package:dynamic_views/extenstions.dart' hide NumDurationExtensions;
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:lottie/lottie.dart' hide Marker;
 import 'package:geolocator/geolocator.dart' as geolocator;
+import 'package:super_app_common/super_app_common.dart' show GeoPoint;
+import 'package:super_app_manager/src/host/super_app_host.dart';
 import 'package:super_app_manager/src/l10n/super_app_manager_strings.dart';
+import 'package:super_app_manager/src/map/super_app_map.dart';
 import 'package:super_app_manager/src/utils/extentions.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+/// Lets the user move an OpenStreetMap map under a pin. Pops a [GeoPoint],
+/// or null when closed. Settings: [SuperAppMap].
 class GetCurrentLocation extends StatefulWidget {
-  const GetCurrentLocation({super.key});
+  const GetCurrentLocation({super.key, this.tileProvider});
+
+  /// Replaced in tests, which have no network.
+  final TileProvider? tileProvider;
 
   @override
   State<GetCurrentLocation> createState() => _GetCurrentLocationState();
@@ -23,40 +31,49 @@ class GetCurrentLocation extends StatefulWidget {
 
 class _GetCurrentLocationState extends State<GetCurrentLocation>
     with SingleTickerProviderStateMixin {
-  final Completer<GoogleMapController> _controller = Completer();
-  AnimationController? _animationController;
+  final _map = MapController();
+  final _mapReady = Completer<void>();
+  late final _panel = AnimationController(
+    vsync: this,
+    duration: Durations.extralong4,
+  );
+  Timer? _settled;
+  var _center = LatLng(
+    SuperAppMap.initialCenter.latitude,
+    SuperAppMap.initialCenter.longitude,
+  );
+
   @override
   void initState() {
-    _animationController = AnimationController(vsync: this);
-    setLocation();
     super.initState();
+    _showPosition();
+    _showPanelSoon();
   }
 
   @override
   void dispose() {
-    _animationController?.dispose();
+    _settled?.cancel();
+    _panel.dispose();
+    _map.dispose();
     super.dispose();
   }
 
-  var position = const CameraPosition(
-    target: LatLng(0, 0),
-  );
-  setLocation() async {
-    var loc = await _getCurrentLocation();
-    if (mounted) {
-      Future.delayed(Durations.long1, () {
-        _controller.future.then((controller) {
-          controller.animateCamera(
-            CameraUpdate.newCameraPosition(
-              CameraPosition(
-                target: LatLng(loc.latitude, loc.longitude),
-                zoom: 15,
-              ),
-            ),
-          );
-        });
-      });
+  /// Without the user's position the map stays where it is, and the user
+  /// moves it.
+  Future<void> _showPosition() async {
+    try {
+      final position = await _getCurrentLocation();
+      await _mapReady.future;
+      if (!mounted) return;
+      _map.move(LatLng(position.latitude, position.longitude), 15);
+    } catch (error) {
+      log('No position: $error');
     }
+  }
+
+  void _showPanelSoon() {
+    _settled?.cancel();
+    _settled = Timer(Durations.long4, _panel.forward);
   }
 
   @override
@@ -82,32 +99,35 @@ class _GetCurrentLocationState extends State<GetCurrentLocation>
       ),
       body: Stack(
         children: [
-          GoogleMap(
-            initialCameraPosition: position,
-            zoomControlsEnabled: false,
-            onCameraMoveStarted: () {
-              // Debouncer.debounce('map-debounce', Durations.long4, () {
-              _animationController?.reverse();
-              // });
-
-              // set state that the user is moving the camera
-              log('camera moving');
-            },
-            onCameraMove: (p) {
-              log(p.target.toString());
-              position = p;
-              setState(() {});
-              Debouncer.debounce('map-debounce', Durations.long4, () {});
-            },
-            onCameraIdle: () {
-              _animationController?.forward();
-              log('camera idle');
-            },
-            padding: const EdgeInsets.all(24),
-            myLocationButtonEnabled: false,
-            onMapCreated: (GoogleMapController controller) {
-              _controller.complete(controller);
-            },
+          FlutterMap(
+            mapController: _map,
+            options: MapOptions(
+              initialCenter: _center,
+              initialZoom: 12,
+              maxZoom: 19,
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+              ),
+              onMapReady: _mapReady.complete,
+              onPositionChanged: (camera, _) {
+                _center = camera.center;
+                _panel.reverse();
+                _showPanelSoon();
+              },
+            ),
+            children: [
+              TileLayer(
+                urlTemplate: SuperAppMap.tileUrl,
+                tileProvider: widget.tileProvider,
+                userAgentPackageName:
+                    SuperAppMap.userAgent ?? SuperAppHost.id ?? 'unknown',
+              ),
+            ],
+          ),
+          PositionedDirectional(
+            end: 8,
+            top: MediaQuery.paddingOf(context).top + 8,
+            child: const _Attribution(),
           ),
           Positioned(
             bottom: 24,
@@ -149,7 +169,13 @@ class _GetCurrentLocationState extends State<GetCurrentLocation>
                                     ),
                                     fillColor: Theme.of(context).primaryColor,
                                     onPressed: () {
-                                      Navigator.pop(context, position.target);
+                                      Navigator.pop(
+                                        context,
+                                        GeoPoint(
+                                          _center.latitude,
+                                          _center.longitude,
+                                        ),
+                                      );
                                     },
                                     child: Padding(
                                       padding: const EdgeInsets.all(16.0),
@@ -180,7 +206,7 @@ class _GetCurrentLocationState extends State<GetCurrentLocation>
                         ),
                       )
                       .animate(
-                        controller: _animationController,
+                        controller: _panel,
                       )
                       .slideY(
                         duration: 1000.ms,
@@ -243,7 +269,33 @@ class _GetCurrentLocationState extends State<GetCurrentLocation>
     // When we reach here, permissions are granted and we can
     // continue accessing the position of the device.
     var loc = await Geolocator.getCurrentPosition();
-    log('loc$loc');
     return loc;
   }
+}
+
+class _Attribution extends StatelessWidget {
+  const _Attribution();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    link: true,
+    child: GestureDetector(
+      onTap: () => launchUrl(
+        SuperAppMap.attributionUrl,
+        mode: LaunchMode.externalApplication,
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          SuperAppMap.attribution,
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(fontSize: 12, color: Colors.black87),
+        ),
+      ),
+    ),
+  );
 }

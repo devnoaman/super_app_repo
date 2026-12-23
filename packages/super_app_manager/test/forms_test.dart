@@ -49,6 +49,12 @@ Future<PrintFormResult> _print(
 Matcher _shellError(String code) =>
     throwsA(isA<ShellException>().having((e) => e.code, 'code', code));
 
+/// Lists in a record compare by identity, so each part is checked alone.
+void _expectCall((List<String>, String?) call, List<String> ids, String? rev) {
+  expect(call.$1, ids);
+  expect(call.$2, rev);
+}
+
 void main() {
   late List<(List<String>, String?)> calls;
   late FormLibraryFetch Function() answer;
@@ -79,14 +85,14 @@ void main() {
   group('sync', () {
     test('stores the library and sends its revision next time', () async {
       expect(await SuperAppForms.sync(['hr', 'finance', 'hr']), isTrue);
-      expect(calls.single, (['finance', 'hr'], null));
+      _expectCall(calls.single, ['finance', 'hr'], null);
       final library = await SuperAppForms.library();
       expect(library.revision, 'r1');
       expect(library.template('hr', 'leave-request'), isNotNull);
 
       answer = () => const FormLibraryFetch.unchanged();
       expect(await SuperAppForms.sync(['hr', 'finance']), isFalse);
-      expect(calls.last, (['finance', 'hr'], 'r1'));
+      _expectCall(calls.last, ['finance', 'hr'], 'r1');
     });
 
     test('a different set of mini apps does not send a revision', () async {
@@ -112,7 +118,7 @@ void main() {
       expect(library.template('finance', 'b'), isNull);
       answer = () => const FormLibraryFetch.unchanged();
       await SuperAppForms.sync(['hr']);
-      expect(calls.last, (['hr'], 'r2'));
+      _expectCall(calls.last, ['hr'], 'r2');
     });
 
     test('syncs run one after another', () async {

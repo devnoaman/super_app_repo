@@ -28,11 +28,14 @@ class _UnAuthorizedMiniAppScreenState extends State<UnAuthorizedMiniAppScreen> {
   String get _headline => switch (widget.reason) {
     UnauthorizedReason.apiKey => context.samStrings.unauthorizedApiKeyTitle,
     UnauthorizedReason.version => context.samStrings.unauthorizedVersionTitle,
+    UnauthorizedReason.insecure => context.samStrings.unauthorizedInsecureTitle,
   };
 
   String get _message => switch (widget.reason) {
     UnauthorizedReason.apiKey => context.samStrings.unauthorizedApiKeyMessage,
     UnauthorizedReason.version => context.samStrings.unauthorizedVersionMessage,
+    UnauthorizedReason.insecure =>
+      context.samStrings.unauthorizedInsecureMessage,
   };
 
   String? get _detail {

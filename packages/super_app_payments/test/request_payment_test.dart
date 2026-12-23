@@ -394,6 +394,36 @@ void main() {
     expect(go('http://localhost:8083/x'), PaymentNavigation.block);
     expect(go('javascript:alert(1)'), PaymentNavigation.block);
     expect(go('mybank://pay'), PaymentNavigation.openApp);
+    expect(
+      go('${SuperAppHost.deepLinkScheme}://m/shop'),
+      PaymentNavigation.block,
+    );
+  });
+
+  test('http provider needs https', () {
+    HttpPaymentProvider build(String url) => HttpPaymentProvider(
+      baseUrl: Uri.parse(url),
+      authHeaders: (_, _, _) async => {},
+    );
+    build('https://pay.example');
+    expect(() => build('ftp://pay.example'), throwsArgumentError);
+    expect(() => build('/v1'), throwsArgumentError);
+  });
+
+  test('text that hides or reorders itself is cleaned', () {
+    final order = PaymentOrder.fromJson({
+      'id': 'p',
+      'miniAppId': 'shop',
+      'status': 'open',
+      'payeeName': 'Shop\u202E Ltd',
+      'description': 'Two\nshirts',
+      'amount': 1,
+      'currency': 'IQD',
+      'decimals': 0,
+      'methods': const [],
+    });
+    expect(order.payeeName, 'Shop Ltd');
+    expect(order.description, 'Two shirts');
   });
 
   test('http provider: refused and lost answers differ', () async {

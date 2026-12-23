@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 /// Which frames may call the bridge: only a mini app's main frame, served from
@@ -27,6 +29,17 @@ class BridgeOriginPolicy {
 
   static BridgeOriginPolicy? of(InAppWebViewController controller) =>
       _policies[controller];
+
+  /// [source] wrapped so it only runs while the page is one of [origins].
+  /// Checked inside the page, in the same step as the push, so a navigation
+  /// in between can't hand the data to another site.
+  String guard(String source) {
+    final here = [
+      for (final origin in origins)
+        "location.protocol+'//'+location.host.toLowerCase()===${jsonEncode(origin)}",
+    ].join('||');
+    return '($here)&&($source)';
+  }
 
   /// `scheme://host[:port]`. [Uri.origin] throws for non-http schemes such as
   /// the iOS offline bundle's `miniapp://`.

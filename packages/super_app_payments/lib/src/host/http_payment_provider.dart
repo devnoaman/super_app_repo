@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:super_app_common/super_app_common.dart';
+import 'package:super_app_manager/super_app_manager.dart' show isSecureUrl;
 
 import 'payment_provider.dart';
 
@@ -12,7 +13,12 @@ class HttpPaymentProvider implements SuperAppPaymentProvider {
     required this.authHeaders,
     http.Client? client,
     this.timeout = const Duration(seconds: 20),
-  }) : _client = client ?? http.Client();
+  }) : _client = client ?? http.Client() {
+    // It gets the user's session: never in the clear.
+    if (!isSecureUrl(baseUrl)) {
+      throw ArgumentError.value('$baseUrl', 'baseUrl', 'Must be https');
+    }
+  }
 
   final Uri baseUrl;
 

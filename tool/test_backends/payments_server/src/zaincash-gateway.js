@@ -54,7 +54,17 @@ export class ZainCashGateway {
    * ZainCash runs a repeated refund call again, so our refund id travels as
    * the `reason` and is looked up before any second try.
    */
-  async refund({ gatewayId, amount, total, refundedBefore, idempotencyKey, firstTriedAt, lastTriedAt, credentials }) {
+  async refund(request) {
+    try {
+      await this.#refund(request);
+    } catch (error) {
+      // On a retry a refusal may only mean that the first call went through.
+      if (request.lastTriedAt === null || !(error instanceof GatewayRefused)) throw error;
+      throw new Error(`zaincash: retried refund refused, check it by hand: ${error.message}`);
+    }
+  }
+
+  async #refund({ gatewayId, amount, total, refundedBefore, idempotencyKey, firstTriedAt, lastTriedAt, credentials }) {
     if (lastTriedAt !== null) {
       // Give a call that is still running time to appear in the list.
       if (this.now() - lastTriedAt < this.refundRetryDelayMs) throw new Error('zaincash: refund tried moments ago, retry later');

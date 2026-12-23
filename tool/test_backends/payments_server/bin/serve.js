@@ -39,15 +39,15 @@ const payments = new Payments({
   returnUrl: env.RETURN_URL ?? (gateways.length > 1 ? 'https://example.com/payment-return' : `${publicUrl}/v1/return`),
   platform: { name: 'Super App', accounts: platform },
   merchants: [
-    { miniAppId: 'direct-shop', payeeName: 'Direct Shop', apiKey: 'test-direct', webhookUrl: 'http://localhost:8082/payments', webhookSecret: 'test-secret-1', settlement: 'direct', feeBps: 250, accounts: direct },
-    { miniAppId: 'platform-shop', payeeName: 'Platform Shop', apiKey: 'test-platform', webhookUrl: 'http://localhost:8082/payments', webhookSecret: 'test-secret-2', settlement: 'platform', feeBps: 250 },
-    { miniAppId: 'dev-mini-app', payeeName: 'Demo Shop', apiKey: 'test-demo', webhookUrl: 'http://localhost:8082/payments', webhookSecret: 'test-secret-3', settlement: 'direct', feeBps: 250, accounts: direct },
+    { miniAppId: 'direct-shop', payeeName: 'Direct Shop', apiKey: 'test-key-direct-0000', webhookUrl: 'http://localhost:8082/payments', webhookSecret: 'test-secret-1-0000', settlement: 'direct', feeBps: 250, accounts: direct },
+    { miniAppId: 'platform-shop', payeeName: 'Platform Shop', apiKey: 'test-key-platform-0000', webhookUrl: 'http://localhost:8082/payments', webhookSecret: 'test-secret-2-0000', settlement: 'platform', feeBps: 250 },
+    { miniAppId: 'dev-mini-app', payeeName: 'Demo Shop', apiKey: 'test-key-demo-0000', webhookUrl: 'http://localhost:8082/payments', webhookSecret: 'test-secret-3-0000', settlement: 'direct', feeBps: 250, accounts: direct },
   ],
 });
 
 // Anyone can claim to be anyone. Loopback only, for that reason.
 const authenticateUser = (req) => /^Bearer test-user:([\w-]+)$/.exec(req.headers.authorization ?? '')?.[1] ?? null;
-const handler = demoShopHandler({ payments, miniAppId: 'dev-mini-app', next: paymentsHandler({ payments, authenticateUser, fakeGateway }) });
+const handler = demoShopHandler({ payments, miniAppId: 'dev-mini-app', publicHost: new URL(publicUrl).host, next: paymentsHandler({ payments, authenticateUser, fakeGateway }) });
 
 http.createServer(handler).listen(port, '127.0.0.1', () => {
   console.log(`TEST payments server on ${publicUrl} (${gateways.map((g) => g.label).join(', ')})`);

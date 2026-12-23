@@ -3,7 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:super_app_manager/super_app_manager.dart' show ShellColor;
+import 'package:super_app_manager/super_app_manager.dart'
+    show
+        HostDialogCard,
+        ShellColor,
+        ShellSplitBar,
+        SuperAppHost,
+        showHostDialog;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'payment_strings.dart';
@@ -14,7 +20,7 @@ enum PaymentNavigation {
   /// The gateway is done: close the page.
   finished,
 
-  /// A bank or wallet app: hand it to the system.
+  /// A bank or wallet app: ask, then hand it to the system.
   openApp,
   block,
 }
@@ -32,6 +38,10 @@ PaymentNavigation decidePaymentNavigation(
       url.path == returnUrl.path) {
     return PaymentNavigation.finished;
   }
+  // Only the user or the host opens this super app's own links.
+  if (url.scheme == SuperAppHost.deepLinkScheme.toLowerCase()) {
+    return PaymentNavigation.block;
+  }
   switch (url.scheme) {
     case 'https':
       return PaymentNavigation.allow;
@@ -44,7 +54,13 @@ PaymentNavigation decidePaymentNavigation(
       return debug && local ? PaymentNavigation.allow : PaymentNavigation.block;
     case 'about':
       return PaymentNavigation.allow;
-    case 'javascript' || 'data' || 'file' || 'blob' || 'content' || 'intent':
+    case 'javascript' ||
+        'data' ||
+        'file' ||
+        'blob' ||
+        'content' ||
+        'intent' ||
+        '':
       return PaymentNavigation.block;
     default:
       return PaymentNavigation.openApp;
@@ -90,6 +106,7 @@ class _PaymentPageState extends State<_PaymentPage> {
   late String _host = widget.page.host;
   double _progress = 0;
   bool _finished = false;
+  bool _asking = false;
 
   void _finish() {
     if (_finished || !mounted) return;
@@ -167,6 +184,31 @@ class _PaymentPageState extends State<_PaymentPage> {
   }
 
   Future<void> _openApp(Uri url) async {
+    if (_asking || !mounted) return;
+    _asking = true;
+    final strings = widget.strings;
+    final open = await showHostDialog<bool>(
+      context: context,
+      builder: (context) => HostDialogCard(
+        footer: ShellSplitBar(
+          dismissLabel: strings.close,
+          confirmLabel: strings.open,
+          onDismiss: () => Navigator.of(context).pop(false),
+          onConfirm: () => Navigator.of(context).pop(true),
+        ),
+        child: Text(
+          strings.openAppQuestion(_host),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            height: 1.25,
+          ),
+        ),
+      ),
+    );
+    _asking = false;
+    if (open != true) return;
     try {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     } catch (error) {

@@ -23,6 +23,8 @@ class ExternalLinkPolicy {
 
     final host = target.host.toLowerCase();
     final appHost = miniAppUri.host.toLowerCase();
+    // Leaving https for http on the same host would drop the encryption.
+    if (scheme == 'http' && miniAppUri.isScheme('https')) return true;
     return host != appHost && !host.endsWith('.$appHost');
   }
 }

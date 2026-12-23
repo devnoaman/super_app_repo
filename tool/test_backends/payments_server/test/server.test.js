@@ -3,6 +3,7 @@ import http from 'node:http';
 import { afterEach, beforeEach, describe, test } from 'node:test';
 import { FakeGateway } from '../src/fake-gateway.js';
 import { GatewayRefused } from '../src/gateway-errors.js';
+import { demoShopHandler } from '../src/demo-shop.js';
 import { Payments, signEvent, verifyEvent } from '../src/payments.js';
 import { paymentsHandler } from '../src/server.js';
 
@@ -28,8 +29,8 @@ beforeEach(async () => {
     },
     platform: { name: 'Super App', accounts: { fake: { accountId: 'platform' }, other: { accountId: 'platform' } } },
     merchants: [
-      { miniAppId: 'direct', payeeName: 'Direct Shop', apiKey: 'k-direct', webhookUrl: 'https://d.example', webhookSecret: 's1', settlement: 'direct', feeBps: 250, accounts: { fake: { accountId: 'direct' } } },
-      { miniAppId: 'platform', payeeName: 'Platform Shop', apiKey: 'k-platform', webhookUrl: 'https://p.example', webhookSecret: 's2', settlement: 'platform', feeBps: 250 },
+      { miniAppId: 'direct', payeeName: 'Direct Shop', apiKey: 'key-for-direct-shop', webhookUrl: 'https://d.example', webhookSecret: 'secret-one-000000', settlement: 'direct', feeBps: 250, accounts: { fake: { accountId: 'direct' } } },
+      { miniAppId: 'platform', payeeName: 'Platform Shop', apiKey: 'key-for-platform-shop', webhookUrl: 'https://p.example', webhookSecret: 'secret-two-000000', settlement: 'platform', feeBps: 250 },
     ],
   });
   handler = paymentsHandler({
@@ -54,7 +55,7 @@ async function call(method, path, { as, key, json, headers = {} } = {}) {
 
 const input = { amount: 10_001, currency: 'IQD', decimals: 0, orderRef: 'A-1', userId: 'u1', description: 'Two shirts' };
 const create = async (app = 'direct', key = 'c1', extra = {}) =>
-  (await call('POST', '/v1/payments', { as: `k-${app}`, key, json: { ...input, ...extra } })).body.id;
+  (await call('POST', '/v1/payments', { as: `key-for-${app}-shop`, key, json: { ...input, ...extra } })).body.id;
 const start = (id, method = 'fake', as = 'user:u1') => call('POST', `/v1/app/payments/${id}/attempts`, { as, json: { method } });
 const refOf = (id) => payments.orders.get(id).attempt.reference;
 async function pay(id) {
@@ -103,7 +104,7 @@ describe('settlement', () => {
       const id = await create(app);
       await pay(id);
       for (const [key, amount] of [['r1', 3333], ['r2', 3333], ['r3', 3335]]) {
-        assert.equal((await call('POST', `/v1/payments/${id}/refunds`, { as: `k-${app}`, key, json: { amount } })).status, 201);
+        assert.equal((await call('POST', `/v1/payments/${id}/refunds`, { as: `key-for-${app}-shop`, key, json: { amount } })).status, 201);
       }
       assert.deepEqual(ledger(app), { toMerchant: 0, byMerchant: 0, fees: 0, held: 0 });
       assert.equal(payments.orders.get(id).status, 'refunded');
@@ -122,13 +123,13 @@ describe('settlement', () => {
 describe('orders', () => {
   test('the same key returns the same order; a changed body is refused', async () => {
     assert.equal(await create(), await create());
-    const changed = await call('POST', '/v1/payments', { as: 'k-direct', key: 'c1', json: { ...input, amount: 5 } });
+    const changed = await call('POST', '/v1/payments', { as: 'key-for-direct-shop', key: 'c1', json: { ...input, amount: 5 } });
     assert.equal(changed.status, 409);
   });
 
   test('bad amounts are refused', async () => {
     for (const amount of [0, -1, 1.5, '10', null, 2 ** 60]) {
-      assert.equal((await call('POST', '/v1/payments', { as: 'k-direct', key: `k${amount}`, json: { ...input, amount } })).status, 400);
+      assert.equal((await call('POST', '/v1/payments', { as: 'key-for-direct-shop', key: `k${amount}`, json: { ...input, amount } })).status, 400);
     }
   });
 
@@ -136,7 +137,7 @@ describe('orders', () => {
     const id = await create();
     assert.equal((await call('GET', `/v1/app/payments/${id}`, { as: 'user:u2' })).status, 404);
     assert.equal((await start(id, 'fake', 'user:u2')).status, 404);
-    assert.equal((await call('GET', `/v1/payments/${id}`, { as: 'k-platform' })).status, 404);
+    assert.equal((await call('GET', `/v1/payments/${id}`, { as: 'key-for-platform-shop' })).status, 404);
     assert.equal((await call('GET', `/v1/payments/${id}`, { as: 'wrong' })).status, 401);
     assert.equal((await call('GET', `/v1/app/payments/${id}`)).status, 401);
   });
@@ -275,7 +276,7 @@ describe('gateway answers', () => {
 });
 
 describe('merchant accounts', () => {
-  const refund = (id, amount = 10_001) => call('POST', `/v1/payments/${id}/refunds`, { as: 'k-direct', key: `r-${id}`, json: { amount } });
+  const refund = (id, amount = 10_001) => call('POST', `/v1/payments/${id}/refunds`, { as: 'key-for-direct-shop', key: `r-${id}`, json: { amount } });
 
   test('a replaced account still gets checks and refunds for its payments', async () => {
     const paidBefore = await create('direct', 'a');
@@ -329,7 +330,7 @@ describe('merchant accounts', () => {
   test('accounts need different ids', () => {
     const build = (accounts, retiredAccounts) => () => new Payments({
       gateways: [gateway], returnUrl: url,
-      merchants: [{ miniAppId: 'm', payeeName: 'M', apiKey: 'k', settlement: 'direct', accounts, retiredAccounts }],
+      merchants: [{ miniAppId: 'm', payeeName: 'M', apiKey: 'k'.repeat(16), webhookSecret: 's'.repeat(16), settlement: 'direct', accounts, retiredAccounts }],
     });
     assert.throws(build({ fake: {} }), /needs an accountId/);
     assert.throws(build({ fake: { accountId: 'a' } }, { fake: [{ accountId: 'a' }] }), /must differ/);
@@ -338,7 +339,7 @@ describe('merchant accounts', () => {
 });
 
 describe('refunds', () => {
-  const refund = (id, key, amount) => call('POST', `/v1/payments/${id}/refunds`, { as: 'k-direct', key, json: { amount } });
+  const refund = (id, key, amount) => call('POST', `/v1/payments/${id}/refunds`, { as: 'key-for-direct-shop', key, json: { amount } });
 
   test('never more than was paid, never twice for one key', async () => {
     const id = await create();
@@ -368,7 +369,7 @@ describe('refunds', () => {
 test('a refund the gateway refuses is over and frees the amount', async () => {
   const id = await create();
   await pay(id);
-  const refund = (key) => call('POST', `/v1/payments/${id}/refunds`, { as: 'k-direct', key, json: { amount: 10_001 } });
+  const refund = (key) => call('POST', `/v1/payments/${id}/refunds`, { as: 'key-for-direct-shop', key, json: { amount: 10_001 } });
   const real = gateway.refund.bind(gateway);
   gateway.refund = async () => { throw new GatewayRefused('limit'); };
   const log = console.error;
@@ -396,12 +397,12 @@ describe('events', () => {
     const header = headers['x-payment-signature'];
     const at = { nowSeconds: clock / 1000 };
     assert.equal(JSON.parse(body).paymentId, id);
-    assert.equal(verifyEvent('s1', header, body, at), true);
-    assert.equal(verifyEvent('s2', header, body, at), false);
-    assert.equal(verifyEvent('s1', header, body.replace('10001', '1'), at), false);
-    assert.equal(verifyEvent('s1', header, body, { nowSeconds: clock / 1000 + 301 }), false);
-    assert.equal(verifyEvent('s1', undefined, body, at), false);
-    assert.equal(signEvent('s1', clock / 1000, body), header);
+    assert.equal(verifyEvent('secret-one-000000', header, body, at), true);
+    assert.equal(verifyEvent('secret-two-000000', header, body, at), false);
+    assert.equal(verifyEvent('secret-one-000000', header, body.replace('10001', '1'), at), false);
+    assert.equal(verifyEvent('secret-one-000000', header, body, { nowSeconds: clock / 1000 + 301 }), false);
+    assert.equal(verifyEvent('secret-one-000000', undefined, body, at), false);
+    assert.equal(signEvent('secret-one-000000', clock / 1000, body), header);
   });
 });
 
@@ -411,5 +412,52 @@ test('whole flow over HTTP, through the hosted page', async () => {
   assert.match(await (await fetch(body.redirectUrl)).text(), /10001 IQD/);
   const done = await fetch(body.redirectUrl, { method: 'POST', body: new URLSearchParams({ status: 'paid' }), redirect: 'manual' });
   assert.equal(done.headers.get('location'), body.returnUrl);
-  assert.equal((await call('GET', `/v1/payments/${id}`, { as: 'k-direct' })).body.status, 'paid');
+  assert.equal((await call('GET', `/v1/payments/${id}`, { as: 'key-for-direct-shop' })).body.status, 'paid');
+});
+
+describe('hardening', () => {
+  const post = (json, key = 'h1') => call('POST', '/v1/payments', { as: 'key-for-direct-shop', key, json: { ...input, ...json } });
+
+  test('odd order fields are refused', async () => {
+    for (const [json, error] of [
+      [{ currency: ['IQD'] }, 'invalid_currency'],
+      [{ orderRef: 'x'.repeat(201) }, 'invalid_order_ref'],
+      [{ userId: 'x'.repeat(201) }, 'invalid_user'],
+      [{ description: 'Two \u202Estrihs' }, 'invalid_description'],
+      [{ description: 'Two\nshirts' }, 'invalid_description'],
+    ]) assert.deepEqual(await post(json), { status: 400, body: { error } });
+    assert.equal((await post({}, 'k'.repeat(201))).body.error, 'idempotency_key_too_long');
+    assert.equal((await post({ description: 'قميصان، 2' })).status, 201);
+  });
+
+  test('a merchant without a real key is a setup error, not an open door', () => {
+    const shop = { miniAppId: 'm', payeeName: 'M', apiKey: 'a'.repeat(16), webhookSecret: 'b'.repeat(16), settlement: 'platform' };
+    const build = (...merchants) => () => new Payments({ gateways: [], returnUrl: url, merchants });
+    build(shop)();
+    for (const apiKey of [undefined, '', 'short']) assert.throws(build({ ...shop, apiKey }), /apiKey must have/);
+    assert.throws(build({ ...shop, webhookSecret: '' }), /webhookSecret must have/);
+    assert.throws(build(shop, { ...shop, miniAppId: 'n' }), /same apiKey/);
+    assert.throws(build(shop, { ...shop, apiKey: 'c'.repeat(16) }), /listed twice/);
+    assert.throws(build({ ...shop, payeeName: 'M\u202E' }), /bad payeeName/);
+  });
+
+  test('no key, no access', async () => {
+    assert.equal((await call('POST', '/v1/payments', { key: 'x', json: input })).status, 401);
+  });
+
+  test('other web sites cannot use the demo server', async () => {
+    const handler = demoShopHandler({ payments, miniAppId: 'direct', next: (_, res) => res.end('next') });
+    const ask = async (path, headers) => {
+      let status = 200;
+      await handler({ method: 'POST', url: path, headers }, { writeHead: (s) => { status = s; }, end() {} });
+      return status;
+    };
+    const order = '/demo-shop/orders?settlement=direct&user=u1';
+    assert.equal(await ask(order, { host: 'localhost:8083', origin: 'http://localhost:55414' }), 201);
+    assert.equal(await ask(order, { host: 'localhost:8083' }), 201);
+    assert.equal(await ask(order, { host: 'localhost:8083', origin: 'https://evil.example' }), 403);
+    assert.equal(await ask(order, { host: 'localhost:8083', origin: 'http://localhost.evil.example' }), 403);
+    assert.equal(await ask(order, { host: 'evil.example:8083', origin: 'http://evil.example:8083' }), 403);
+    assert.equal(await ask('/v1/payments', { host: 'evil.example:8083' }), 403);
+  });
 });

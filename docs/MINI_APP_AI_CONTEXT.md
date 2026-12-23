@@ -41,7 +41,7 @@ A and B are combined: a catalog entry has a `url` and may also have an `offline`
 
 Requirements for the page at `url`:
 
-- **https** (http only for local dev).
+- **https**. Release hosts refuse an http `url`; debug hosts allow it for local dev.
 - **Same origin for the whole session.** The bridge only answers the origin of `url` (scheme + host + port), in the main frame. A redirect to another host (e.g. `example.com` → `www.example.com`, or a login page on another domain) makes every call fail with `Bridge access denied`. Put the final origin in the catalog.
 - **No bridge calls from iframes.** Iframes are always refused.
 - Build: `flutter build web --release` (add `--base-href /<path>/` if it isn't served at the root). Flutter web defaults to hash routing (`/#/settings`), which needs no server rewrites. If you use `usePathUrlStrategy()`, configure the server to rewrite unknown paths to `index.html`.
@@ -256,7 +256,7 @@ Every call returns its result or throws `ShellException(code, message)`:
 | `pickLocation()` | `pickLocation` | `location` | `GeoPoint` |
 | `saveFile(name, bytes)` | `saveFile` | `fileSave` | `void` |
 | `share(text, {subject, …})` | `share` | `share` | `void` |
-| `openUri(uri)` | `launchUri` | `uri` | `bool` |
+| `openUri(uri)` | `launchUri` | `uri` | `bool`. Web, phone, mail, SMS and map links open; other apps ask the user; `javascript:`, `data:`, `file:`, `content:`, `intent:` are refused |
 | `drafts(service).save/get/list/delete/clear`, `listAllDrafts()`, `clearAllDrafts()` | `saveDraft`, `getDraft`, `listDrafts`, `deleteDraft`, `clearDrafts` | `drafts` | `DraftInfo` / `Draft?` / `List` / `bool` / `int` |
 | `enqueueRequest`, `listOutbox`, `removeOutboxItem`, `flushOutbox` | same names | `outbox` | `OutboxItem` / `List` / `bool` / `int` |
 | `authorize({scopes, codeChallenge, nonce})` | `authorize` | `auth` | `AuthCode` |

@@ -18,8 +18,8 @@ anyone can fake
 | `src/server.js` | HTTP API |
 
 ```sh
-# A mini app backend creates an order (test-direct or test-platform)
-curl -s localhost:8083/v1/payments -H 'authorization: Bearer test-platform' \
+# A mini app backend creates an order (test-key-direct-0000 or test-key-platform-0000)
+curl -s localhost:8083/v1/payments -H 'authorization: Bearer test-key-platform-0000' \
   -H 'idempotency-key: order-1' \
   -d '{"amount":10000,"currency":"IQD","decimals":0,"orderRef":"1","userId":"u1"}'
 ```
@@ -41,7 +41,8 @@ With `settlement: 'direct'` each shop has its own login per gateway:
 accounts: { zaincash: { accountId: 'shop-zc-1', clientId, clientSecret, apiKey } },
 ```
 
-ZainCash's `apiKey` checks that shop's webhooks. To replace an account, move the old
+ZainCash's `apiKey` checks that shop's webhooks. Each merchant's own `apiKey` and
+`webhookSecret` need at least 16 characters (`openssl rand -hex 32`). To replace an account, move the old
 one to `retiredAccounts: { zaincash: [{ accountId: 'shop-zc-1', ... }] }` and give the
 new one another `accountId`. Every payment remembers its account, so older ones are
 still checked and refunded there. If it's gone, the refund stops with `account_missing`.

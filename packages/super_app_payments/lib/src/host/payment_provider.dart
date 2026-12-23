@@ -97,8 +97,8 @@ class PaymentOrder {
       status:
           PaymentOrderStatus.values.asNameMap()[map['status']] ??
           PaymentOrderStatus.review,
-      payeeName: map['payeeName'] as String,
-      description: map['description'] as String? ?? '',
+      payeeName: _plain(map['payeeName'] as String),
+      description: _plain(map['description'] as String? ?? ''),
       amount: amount,
       currency: map['currency'] as String,
       decimals: decimals,
@@ -112,6 +112,13 @@ class PaymentOrder {
     );
   }
 }
+
+/// Without line breaks, control characters and the ones that reorder text,
+/// which could make a name or description read as something else.
+String _plain(String text) => text
+    .replaceAll(RegExp(r'[\u0000-\u001F\u007F-\u009F\u2028\u2029]+'), ' ')
+    .replaceAll(RegExp(r'[\u202A-\u202E\u2066-\u2069]'), '')
+    .trim();
 
 /// What to do after the user chose a method.
 class PaymentStart {
