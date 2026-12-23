@@ -26,9 +26,9 @@ beforeEach(async () => {
       if (sendFails) throw new Error('down');
       sent.push({ to, headers, body });
     },
-    platform: { name: 'Super App', accounts: { fake: { account: 'platform' }, other: { account: 'platform' } } },
+    platform: { name: 'Super App', accounts: { fake: { accountId: 'platform' }, other: { accountId: 'platform' } } },
     merchants: [
-      { miniAppId: 'direct', payeeName: 'Direct Shop', apiKey: 'k-direct', webhookUrl: 'https://d.example', webhookSecret: 's1', settlement: 'direct', feeBps: 250, accounts: { fake: { account: 'direct' } } },
+      { miniAppId: 'direct', payeeName: 'Direct Shop', apiKey: 'k-direct', webhookUrl: 'https://d.example', webhookSecret: 's1', settlement: 'direct', feeBps: 250, accounts: { fake: { accountId: 'direct' } } },
       { miniAppId: 'platform', payeeName: 'Platform Shop', apiKey: 'k-platform', webhookUrl: 'https://p.example', webhookSecret: 's2', settlement: 'platform', feeBps: 250 },
     ],
   });
@@ -271,6 +271,69 @@ describe('gateway answers', () => {
     clock += 60_000;
     await payments.reconcile();
     assert.equal(payments.orders.get(id).status, 'paid');
+  });
+});
+
+describe('merchant accounts', () => {
+  const refund = (id, amount = 10_001) => call('POST', `/v1/payments/${id}/refunds`, { as: 'k-direct', key: `r-${id}`, json: { amount } });
+
+  test('a replaced account still gets checks and refunds for its payments', async () => {
+    const paidBefore = await create('direct', 'a');
+    await pay(paidBefore);
+    const stillPaying = await create('direct', 'b');
+    await start(stillPaying);
+    const shop = payments.merchants.get('direct');
+    shop.retiredAccounts = { fake: [shop.accounts.fake] };
+    shop.accounts = { fake: { accountId: 'new' } };
+    const asked = [];
+    const real = gateway.inquire.bind(gateway);
+    gateway.inquire = (args) => { asked.push(args.credentials.accountId); return real(args); };
+
+    gateway.decide(refOf(stillPaying), 'paid');
+    await payments.settle(refOf(stillPaying));
+    assert.deepEqual(asked, ['direct']);
+    assert.equal((await refund(paidBefore)).body.status, 'done');
+    const paidAfter = await create('direct', 'c');
+    await pay(paidAfter);
+    assert.equal(gateway.transactions.get(refOf(paidAfter)).paidTo, 'new');
+    assert.equal((await refund(paidAfter)).body.status, 'done');
+    assert.deepEqual([...gateway.refunds.values()].map((r) => r.from), ['direct', 'new']);
+  });
+
+  test('without the old account a refund stops instead of using the new one', async () => {
+    const id = await create();
+    await pay(id);
+    payments.merchants.get('direct').accounts = { fake: { accountId: 'new' } };
+    assert.equal((await refund(id)).body.error, 'account_missing');
+    assert.equal(gateway.refunds.size, 0);
+    assert.deepEqual(payments.orders.get(id).refunds, []);
+  });
+
+  test('a webhook is checked with the key of the account that was paid', async () => {
+    const id = await create();
+    await start(id);
+    const seen = [];
+    gateway.verifyWebhook = (body, headers, credentials) => {
+      seen.push(credentials.accountId);
+      if (headers['x-key'] !== credentials.accountId) throw new Error('bad signature');
+    };
+    gateway.decide(refOf(id), 'paid');
+    const hook = (key) => call('POST', '/v1/webhooks/fake', { headers: { 'x-key': key }, json: { reference: refOf(id) } });
+    assert.equal((await hook('platform')).status, 400);
+    assert.equal(payments.orders.get(id).status, 'processing');
+    assert.equal((await hook('direct')).status, 200);
+    assert.equal(payments.orders.get(id).status, 'paid');
+    assert.deepEqual(seen, ['direct', 'direct']);
+  });
+
+  test('accounts need different ids', () => {
+    const build = (accounts, retiredAccounts) => () => new Payments({
+      gateways: [gateway], returnUrl: url,
+      merchants: [{ miniAppId: 'm', payeeName: 'M', apiKey: 'k', settlement: 'direct', accounts, retiredAccounts }],
+    });
+    assert.throws(build({ fake: {} }), /needs an accountId/);
+    assert.throws(build({ fake: { accountId: 'a' } }, { fake: [{ accountId: 'a' }] }), /must differ/);
+    build({ fake: { accountId: 'a' } }, { fake: [{ accountId: 'b' }] })();
   });
 });
 

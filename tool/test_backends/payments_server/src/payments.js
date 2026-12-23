@@ -37,8 +37,15 @@ export class Payments {
   /**
    * merchants: { miniAppId, payeeName, apiKey, webhookUrl, webhookSecret,
    *              settlement: 'direct' | 'platform', feeBps,
-   *              accounts: { [gatewayId]: credentials } }   // direct only
-   * platform:  { name, accounts: { [gatewayId]: credentials } }
+   *              accounts, retiredAccounts }                // direct only
+   * platform:  { name, accounts, retiredAccounts }
+   *
+   * accounts:        { [gatewayId]: { accountId, ...credentials } } new payments
+   * retiredAccounts: { [gatewayId]: [the same, ...] }  replaced ones
+   *
+   * To replace an account, move it to retiredAccounts and give the new one
+   * another accountId. Payments made with the old one are still checked and
+   * refunded there.
    */
   constructor({ merchants, platform = { name: '', accounts: {} }, gateways, returnUrl, now = Date.now, send = httpSend, ttlMs = 30 * 60_000 }) {
     this.merchants = new Map();
@@ -46,8 +53,10 @@ export class Payments {
       if (!['direct', 'platform'].includes(m.settlement)) throw new Error(`${m.miniAppId}: settlement must be direct or platform`);
       const feeBps = m.feeBps ?? 0;
       if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > 10_000) throw new Error(`${m.miniAppId}: bad feeBps`);
+      checkAccounts(m.miniAppId, m);
       this.merchants.set(m.miniAppId, { ...m, feeBps });
     }
+    checkAccounts('platform', platform);
     this.gateways = new Map(gateways.map((g) => [g.id, g]));
     Object.assign(this, { platform, returnUrl, now, send, ttlMs });
     this.ledger = new Ledger();
@@ -96,6 +105,9 @@ export class Payments {
   async refund(merchant, id, amount, idempotencyKey) {
     const order = this.orderOf(merchant, id);
     return this.#lock(order.id, async () => {
+      const account = order.attempt && this.#accountOf(order.attempt);
+      // Never through another account: that one didn't get the money.
+      if (order.status === 'paid' && !account) fail(409, 'account_missing');
       const refund = this.#once(`refund:${id}`, idempotencyKey, [amount], () => {
         if (order.status !== 'paid') fail(409, 'not_paid');
         if (!Number.isSafeInteger(amount) || amount <= 0) fail(400, 'invalid_amount');
@@ -112,7 +124,7 @@ export class Payments {
       try {
         await this.gateways.get(order.attempt.gatewayId).refund({
           reference: order.attempt.reference, gatewayId: order.attempt.transactionId, amount, total: order.amount, refundedBefore: order.refunded,
-          idempotencyKey: refund.id, firstTriedAt: refund.firstTriedAt, lastTriedAt, credentials: this.#account(order, order.attempt.gatewayId),
+          idempotencyKey: refund.id, firstTriedAt: refund.firstTriedAt, lastTriedAt, credentials: account,
         });
       } catch (error) {
         // Refused: over, and the amount is free again. Otherwise it stays
@@ -173,7 +185,7 @@ export class Payments {
           console.error(`start ${reference}: ${error.message}`);
           fail(424, 'gateway_unavailable');
         }
-        attempt = { reference, orderId: id, gatewayId, transactionId: started.gatewayId, status: 'live', redirectUrl: started.redirectUrl, nextCheckAt: this.now() + FIRST_CHECK_MS };
+        attempt = { reference, orderId: id, gatewayId, accountId: credentials.accountId, transactionId: started.gatewayId, status: 'live', redirectUrl: started.redirectUrl, nextCheckAt: this.now() + FIRST_CHECK_MS };
         order.attempt = attempt;
         order.status = 'processing';
         this.attempts.set(reference, attempt);
@@ -187,13 +199,16 @@ export class Payments {
   /** A webhook is only a hint to ask the gateway; its content is not trusted. */
   async webhook(gatewayId, rawBody, headers) {
     const gateway = this.gateways.get(gatewayId) ?? fail(404, 'not_found');
-    let reference;
+    let attempt;
     try {
-      reference = gateway.webhookReference(rawBody, headers);
+      attempt = this.attempts.get(gateway.webhookReference(rawBody));
+      if (attempt?.gatewayId !== gatewayId) return; // not ours: nothing to do
+      // Each account has its own key, so the payment says which one to use.
+      gateway.verifyWebhook?.(rawBody, headers, this.#accountOf(attempt) ?? {});
     } catch {
       fail(400, 'invalid_webhook');
     }
-    if (this.attempts.get(reference)?.gatewayId === gatewayId) await this.settle(reference);
+    await this.settle(attempt.reference);
   }
 
   /** Asks the gateway about an attempt and applies the answer once. */
@@ -202,7 +217,9 @@ export class Payments {
     const order = this.orders.get(attempt.orderId);
     return this.#lock(order.id, async () => {
       if (attempt.status === 'paid') return;
-      const answer = await this.gateways.get(attempt.gatewayId).inquire({ reference, gatewayId: attempt.transactionId, credentials: this.#account(order, attempt.gatewayId) });
+      const credentials = this.#accountOf(attempt);
+      if (!credentials) throw new Error(`${order.miniAppId}: account ${attempt.accountId} is not configured any more`);
+      const answer = await this.gateways.get(attempt.gatewayId).inquire({ reference, gatewayId: attempt.transactionId, credentials });
       if (answer.status === 'failed' && attempt.status === 'live') {
         attempt.status = 'failed';
         // An older attempt may have paid the order in the meantime.
@@ -237,7 +254,7 @@ export class Payments {
     for (const attempt of this.attempts.values()) {
       if (attempt.status !== 'live' || this.now() < attempt.nextCheckAt) continue;
       attempt.nextCheckAt = this.now() + NEXT_CHECK_MS;
-      await this.settle(attempt.reference).catch(() => {});
+      await this.settle(attempt.reference).catch((error) => console.error(`reconcile ${attempt.reference}: ${error.message}`));
     }
   }
 
@@ -275,10 +292,20 @@ export class Payments {
     return Number((BigInt(amount) * BigInt(order.feeBps)) / 10_000n);
   }
 
-  #accounts(order) {
-    return (order.settlement === 'platform' ? this.platform : this.merchants.get(order.miniAppId)).accounts ?? {};
+  #owner(order) {
+    return order.settlement === 'platform' ? this.platform : this.merchants.get(order.miniAppId);
   }
 
+  #accounts(order) {
+    return this.#owner(order).accounts ?? {};
+  }
+
+  /** The account an attempt was paid with, even if it was replaced since. */
+  #accountOf({ orderId, gatewayId, accountId }) {
+    return allAccounts(this.#owner(this.orders.get(orderId)), gatewayId).find((a) => a.accountId === accountId);
+  }
+
+  /** The account a new payment would use. */
   #account(order, gatewayId) {
     const gateway = this.gateways.get(gatewayId);
     if (!gateway || gateway.supports?.(order) === false) return undefined;
@@ -329,6 +356,18 @@ export class Payments {
     } finally {
       if (this.locks.get(id) === settled) this.locks.delete(id);
     }
+  }
+}
+
+function allAccounts({ accounts = {}, retiredAccounts = {} }, gatewayId) {
+  return [...(Object.hasOwn(accounts, gatewayId) ? [accounts[gatewayId]] : []), ...(retiredAccounts[gatewayId] ?? [])];
+}
+
+function checkAccounts(owner, config) {
+  for (const gatewayId of new Set([...Object.keys(config.accounts ?? {}), ...Object.keys(config.retiredAccounts ?? {})])) {
+    const ids = allAccounts(config, gatewayId).map((a) => a.accountId);
+    if (ids.some((id) => typeof id !== 'string' || !id)) throw new Error(`${owner}: every ${gatewayId} account needs an accountId`);
+    if (new Set(ids).size !== ids.length) throw new Error(`${owner}: ${gatewayId} accountIds must differ`);
   }
 }
 

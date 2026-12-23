@@ -33,6 +33,19 @@ curl -s localhost:8083/v1/payments -H 'authorization: Bearer test-platform' \
 `userId` is the user's id from single sign-on. It must be the same user who is
 signed in to the super app, or the order is not found.
 
+## A shop's own accounts
+
+With `settlement: 'direct'` each shop has its own login per gateway:
+
+```js
+accounts: { zaincash: { accountId: 'shop-zc-1', clientId, clientSecret, apiKey } },
+```
+
+ZainCash's `apiKey` checks that shop's webhooks. To replace an account, move the old
+one to `retiredAccounts: { zaincash: [{ accountId: 'shop-zc-1', ... }] }` and give the
+new one another `accountId`. Every payment remembers its account, so older ones are
+still checked and refunded there. If it's gone, the refund stops with `account_missing`.
+
 ## ZainCash test environment
 
 `npm run check:zaincash` first: it opens a test transaction and shows what comes

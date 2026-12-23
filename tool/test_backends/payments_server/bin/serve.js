@@ -14,7 +14,7 @@ const port = Number(env.PORT ?? 8083);
 const publicUrl = env.PUBLIC_URL ?? `http://localhost:${port}`;
 const fakeGateway = new FakeGateway({ publicUrl });
 const gateways = [fakeGateway];
-const accounts = (account) => ({ fake: { account } });
+const accounts = (account) => ({ fake: { accountId: account } });
 const direct = accounts('shop');
 const platform = accounts('platform');
 
@@ -22,14 +22,14 @@ if (env.ZAINCASH_CLIENT_ID) {
   if (!/uat/.test(env.ZAINCASH_BASE_URL ?? '')) throw new Error('This server is for ZainCash\'s test environment only');
   gateways.unshift(new ZainCashGateway({ baseUrl: env.ZAINCASH_BASE_URL }));
   // ZainCash publishes one test merchant, so both modes charge the same one.
-  direct.zaincash = platform.zaincash = { clientId: env.ZAINCASH_CLIENT_ID, clientSecret: env.ZAINCASH_CLIENT_SECRET };
+  direct.zaincash = platform.zaincash = { accountId: 'zaincash-uat', clientId: env.ZAINCASH_CLIENT_ID, clientSecret: env.ZAINCASH_CLIENT_SECRET };
 }
 
 if (env.QICARD_TERMINAL_ID) {
   if (!/sandbox/.test(env.QICARD_BASE_URL ?? '')) throw new Error('This server is for QiCard\'s sandbox only');
   // Qi requires a webhook address, but can't reach this machine.
   gateways.unshift(new QiCardGateway({ baseUrl: env.QICARD_BASE_URL, notificationUrl: env.NOTIFICATION_URL ?? 'https://example.com/payment-webhook' }));
-  direct.qicard = platform.qicard = { username: env.QICARD_USERNAME, password: env.QICARD_PASSWORD, terminalId: env.QICARD_TERMINAL_ID };
+  direct.qicard = platform.qicard = { accountId: 'qicard-uat', username: env.QICARD_USERNAME, password: env.QICARD_PASSWORD, terminalId: env.QICARD_TERMINAL_ID };
 }
 
 const payments = new Payments({

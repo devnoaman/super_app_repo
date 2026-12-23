@@ -12,7 +12,7 @@ export class FakeGateway {
   async start({ reference, amount, currency, credentials, returnUrl }) {
     if (!this.transactions.has(reference)) {
       this.transactions.set(reference, {
-        reference, amount, currency, returnUrl, status: 'pending', paidTo: credentials.account,
+        reference, amount, currency, returnUrl, status: 'pending', paidTo: credentials.accountId,
       });
     }
     // gatewayId: the gateway's own transaction id, for later calls.
@@ -26,11 +26,14 @@ export class FakeGateway {
   }
 
   /** Must not pay twice for one `idempotencyKey`. */
-  async refund({ reference, amount, idempotencyKey }) {
-    if (!this.refunds.has(idempotencyKey)) this.refunds.set(idempotencyKey, { reference, amount });
+  async refund({ reference, amount, idempotencyKey, credentials }) {
+    if (!this.refunds.has(idempotencyKey)) this.refunds.set(idempotencyKey, { reference, amount, from: credentials.accountId });
   }
 
-  /** Which transaction a webhook is about. Verify the signature in a real one. */
+  /**
+   * Which transaction a webhook claims to be about, not checked yet. A real
+   * gateway adds verifyWebhook(rawBody, headers, credentials), which throws.
+   */
   webhookReference(rawBody) {
     return JSON.parse(rawBody).reference;
   }

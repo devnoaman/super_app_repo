@@ -15,8 +15,8 @@ const REVERSE = 'reverse:read reverse:write';
 const PAGE_SIZE = 100;
 
 export class ZainCashGateway {
-  constructor({ id = 'zaincash', label = 'ZainCash', baseUrl = 'https://pg-api-uat.zaincash.iq', language = 'ar', serviceType = 'Mini app order', apiKey = '', timeoutMs = 15_000, refundRetryDelayMs = 120_000, now = Date.now } = {}) {
-    Object.assign(this, { id, label, baseUrl, language, serviceType, apiKey, timeoutMs, refundRetryDelayMs, now });
+  constructor({ id = 'zaincash', label = 'ZainCash', baseUrl = 'https://pg-api-uat.zaincash.iq', language = 'ar', serviceType = 'Mini app order', timeoutMs = 15_000, refundRetryDelayMs = 120_000, now = Date.now } = {}) {
+    Object.assign(this, { id, label, baseUrl, language, serviceType, timeoutMs, refundRetryDelayMs, now });
     this.tokens = new Map();
   }
 
@@ -73,14 +73,17 @@ export class ZainCashGateway {
 
   /** Production only: ZainCash sends no webhooks from its test environment. */
   webhookReference(rawBody) {
-    if (!this.apiKey) throw new Error('zaincash: no API key to check webhooks with');
-    const [header, payload, signature] = String(JSON.parse(rawBody).webhook_token).split('.');
-    const decode = (part) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
-    if (decode(header).alg !== 'HS256') throw new Error('zaincash: bad algorithm');
-    const expected = createHmac('sha256', this.apiKey).update(`${header}.${payload}`).digest();
+    return decodePart(webhookToken(rawBody)[1]).data.merchantReferenceId;
+  }
+
+  /** With the API key of the account that was paid. */
+  verifyWebhook(rawBody, _headers, { apiKey }) {
+    if (!apiKey) throw new Error('zaincash: this account has no apiKey to check webhooks with');
+    const [header, payload, signature] = webhookToken(rawBody);
+    if (decodePart(header).alg !== 'HS256') throw new Error('zaincash: bad algorithm');
+    const expected = createHmac('sha256', apiKey).update(`${header}.${payload}`).digest();
     const actual = Buffer.from(signature, 'base64url');
     if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) throw new Error('zaincash: bad signature');
-    return decode(payload).data.merchantReferenceId;
   }
 
   async #findRefund(reason, since, credentials) {
@@ -123,4 +126,6 @@ export class ZainCashGateway {
   }
 }
 
+const webhookToken = (rawBody) => String(JSON.parse(rawBody).webhook_token).split('.');
+const decodePart = (part) => JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
 const details = (raw) => raw.transactionDetails ?? raw;

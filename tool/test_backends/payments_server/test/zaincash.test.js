@@ -27,7 +27,7 @@ beforeEach(async () => {
     res.end(JSON.stringify(answer));
   });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
-  gateway = new ZainCashGateway({ baseUrl: `http://127.0.0.1:${server.address().port}`, apiKey: 'key', now: () => clock });
+  gateway = new ZainCashGateway({ baseUrl: `http://127.0.0.1:${server.address().port}`, now: () => clock });
 });
 afterEach(() => new Promise((done) => { server.closeAllConnections(); server.close(done); }));
 
@@ -114,10 +114,13 @@ test('webhooks need a valid HS256 signature', () => {
     const text = `${part({ alg })}.${part({ data: { merchantReferenceId: 'ref-1' } })}`;
     return JSON.stringify({ webhook_token: `${text}.${createHmac('sha256', key).update(text).digest('base64url')}` });
   };
+  const verify = (body, apiKey = 'key') => () => gateway.verifyWebhook(body, {}, { apiKey });
   assert.equal(gateway.webhookReference(token('HS256', 'key')), 'ref-1');
-  assert.throws(() => gateway.webhookReference(token('HS256', 'other')));
-  assert.throws(() => gateway.webhookReference(token('none', 'key')));
-  assert.throws(() => new ZainCashGateway().webhookReference(token('HS256', '')));
+  verify(token('HS256', 'key'))();
+  verify(token('HS256', 'other'), 'other')(); // another shop's account
+  assert.throws(verify(token('HS256', 'other')), /bad signature/);
+  assert.throws(verify(token('none', 'key')), /bad algorithm/);
+  assert.throws(verify(token('HS256', ''), ''), /no apiKey/);
 });
 
 test('only whole dinars', () => {
