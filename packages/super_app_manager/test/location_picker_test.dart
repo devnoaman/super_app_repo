@@ -17,6 +17,8 @@ void main() {
   testWidgets('shows OpenStreetMap with its credit and returns the centre', (
     tester,
   ) async {
+    SuperAppMap.userAgent = 'io.github.devnoaman.tests';
+    addTearDown(() => SuperAppMap.userAgent = null);
     GeoPoint? picked;
     await tester.pumpWidget(
       MaterialApp(
