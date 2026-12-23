@@ -31,6 +31,16 @@
       "args": ["--dart-define=DEV_MINI_APP_URL=http://localhost:55414", "--dart-define=GUDEA_ISSUER=http://localhost:8081"]
     },
     {
+      // Payments: starts tool/test_backends/payments_server and asks which
+      // gateway to use. Then pay from the "Payment" card in Dev mini app.
+      "name": "super_app_mobile (payments)",
+      "cwd": "apps/super_app_mobile",
+      "request": "launch",
+      "type": "dart",
+      "preLaunchTask": "payments server",
+      "args": ["--dart-define=DEV_MINI_APP_URL=http://localhost:55414", "--dart-define=PAYMENTS_URL=http://localhost:8083"]
+    },
+    {
       "name": "camera app",
       "cwd": "apps/camera_mini_app",
       "request": "launch",
@@ -77,6 +87,14 @@
     }
   ],
   "compounds": [
+    {
+      "name": "Mini app + Host + Payments",
+      "configurations": [
+        "camera app (web-server 55414)",
+        "super_app_mobile (payments)"
+      ],
+      "stopAll": true
+    },
     {
       "name": "Mini app + Host",
       "configurations": [

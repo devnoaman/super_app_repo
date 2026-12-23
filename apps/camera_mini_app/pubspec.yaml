@@ -20,6 +20,8 @@ dependencies:
     path: ../../packages/super_app_common
   super_app_manager:
     path: ../../packages/super_app_manager
+  super_app_payments:
+    path: ../../packages/super_app_payments
   url_launcher: ^6.1.5
   http: ^1.5.0
 dependency_overrides: 

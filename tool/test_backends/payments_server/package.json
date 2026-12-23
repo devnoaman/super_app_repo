@@ -1,0 +1,18 @@
+{
+  "name": "payments-server-test",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TEST ONLY: payment orders for mini apps, with direct and platform settlement. In memory; fake gateway, ZainCash and QiCard test. Not for production.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node bin/serve.js",
+    "start:zaincash": "node --env-file=zaincash-uat.env bin/serve.js",
+    "start:qicard": "node --env-file=qicard-uat.env bin/serve.js",
+    "start:all": "node --env-file=zaincash-uat.env --env-file=qicard-uat.env bin/serve.js",
+    "check:refund": "node bin/check-refund.js",
+    "check:qicard": "node --env-file=qicard-uat.env bin/check-qicard.js",
+    "check:zaincash": "node --env-file=zaincash-uat.env bin/check-zaincash.js",
+    "test": "node --test test/*.test.js"
+  }
+}

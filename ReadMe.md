@@ -647,6 +647,12 @@ SuperAppAuth.provider = MyIdpAuthProvider();   // implements SuperAppAuthProvide
 
 ---
 
+## 💳 Payments
+
+`packages/super_app_payments` lets a mini app ask the shell to pay an order its backend created: `await shell.requestPayment(paymentId)`. The host calls `SuperAppPayments.install(provider: ...)`. Whether the money goes to the merchant's own gateway account or to the platform's is a setting per merchant in the payments backend. See its [README](packages/super_app_payments/README.md) and the test backend in [`tool/test_backends/payments_server`](tool/test_backends/payments_server).
+
+---
+
 ## 🚪 Sign-out
 
 <a id="sign-out"></a>

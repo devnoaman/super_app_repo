@@ -160,7 +160,7 @@ SSO, deep links, the origin policy and offline bundles only exist inside the hos
   "required_version": "1.0.0",            // mini app `version` must be >= this; otherwise UnauthorizedReason.version
   "url": "https://events.example.com",    // live URL; defines the allowed bridge origin
   "primary_color": "#007A3D",
-  "required_permissions": ["camera", "scan", "location", "fileSave", "share", "uri", "drafts", "outbox", "auth", "alarm", "microphone", "forms"],
+  "required_permissions": ["camera", "scan", "location", "fileSave", "share", "uri", "drafts", "outbox", "auth", "alarm", "microphone", "forms", "payment"],
   "auth_scopes": ["profile", "phone"],    // SSO scopes this mini app may request (default [])
   "offline": {"url": "https://cdn…/events-1.4.0.zip", "version": "1.4.0", "sha256": "…"},  // optional
   "api_key": null                         // deprecated: leave unset
@@ -269,6 +269,7 @@ Every call returns its result or throws `ShellException(code, message)`:
 | `updateCall(id, {muted, held, connected})` | `updateCall` | `microphone` | `void` |
 | `takePendingCall()` | `takePendingCall` | `microphone` | `CallInfo?` |
 | `printForm(form, {data, action, fileName, language})` | `printForm` | `forms` | `PrintFormResult` |
+| `requestPayment(paymentId)` (package `super_app_payments`) | `requestPayment` | `payment` | `PaymentResult` |
 
 Error codes (`ShellErrorCode`):
 
@@ -295,6 +296,7 @@ try {
 - **Drafts** (unfinished forms): stored by the host per user, mini app, service and id. Autosave with a ~600 ms debounce and delete after submit. Use `ttl:` for expiry and `schemaVersion:` for migrations. Limits: 512 KB per draft, 200 drafts per user per mini app. Don't keep files in drafts; save them with `saveFile` and store the name.
 - **Outbox** (requests that must eventually reach the server): sent now if possible, otherwise retried with backoff from 5 s up to 1 h, honoring `Retry-After`, up to 8 attempts, even after the mini app closes. Same-`service` requests are sent in order. An `Idempotency-Key` header (the item id) is added unless you set one. A 2xx response means `sent`; 408, 429 and 5xx are retried; any other 4xx is `failed`. By default a mini app may only queue requests to its own host and its subdomains. Headers are stored as given, so a queued token can expire; queue again with a fresh token if it fails with 401.
 - **SSO**: the user signs in to the Super App once, and mini apps never show a login screen. `authorize(scopes:, codeChallenge:, nonce:)` returns a one-time code for **your backend** to redeem server to server (preferred). Your backend starts each login: it keeps a PKCE verifier and a nonce and gives the frontend only the S256 challenge and the nonce; it redeems the code with the verifier and checks the ID token's nonce. Missing or malformed values fail with `invalidRequest`. On any failure, start a new login; never reuse a code. `getAccessToken(scopes:)` returns a short-lived token for your API (when there's no backend); the host caches it. The first request per user, mini app and scope set shows a consent sheet; afterwards it's silent. `sessionChanges` emits the new user id, or `null` on sign-out; drop local session data then. Outside the Super App, use your own login redirect.
+- **Payments** (`packages/super_app_payments`, only on hosts that install it; others answer `unknownCapability`): your backend creates the order and its amount; `shell.requestPayment(paymentId)` shows the shell's sheet and the gateway page. The result is for the screen only: deliver when your backend gets the signed `payment.paid` event. After `pending`, ask your backend; never create a second order.
 - **Deep links**: `superapp://m/<miniAppId>/<route>?query#fragment` (the scheme is per host, `SuperAppHost.deepLinkScheme`). On a cold open the route arrives as `shell.launchRoute`; while the mini app is open it arrives as `NavigateEvent`. Routes are validated: a single leading `/`, no scheme or host, no backslashes or control characters, at most 2048 characters. Treat them as user input.
 - **Home Screen shortcuts**: host-owned (`SuperAppShortcuts.pin`), not a mini-app capability. URI is `superapp://s/<miniAppId>` — host `s` is never a launch route. Native pin lives in the `super_app_manager` plugin. Android pins a launcher shortcut; iOS adds a Home Screen quick action (long-press the Super App icon); macOS is unsupported. A cold tap skips Super App Home and opens that mini app full screen (`LoadingMiniAppScreen` splash). Close returns to Super App Home.
 - **Online status**: `shell.isOnline`, updated through config pushes.
@@ -364,6 +366,7 @@ Payloads and results (`data`) per `op`. Times are epoch milliseconds and bytes a
 | `removeOutboxItem` | `{id}` | boolean |
 | `authorize` | `{scopes: [...], codeChallenge, codeChallengeMethod: 'S256', nonce}` | `{code, expiresAt, scopes}` |
 | `getAccessToken` | `{scopes: [...]}` | `{token, tokenType, expiresAt, scopes}` |
+| `requestPayment` | `{paymentId}` | `{paymentId, status: "paid"\|"pending"\|"failed"}` |
 | `setCallActive` | `true` \| `false` | `null` |
 | `reportIncomingCall` / `reportOutgoingCall` | `{callId, callerName, handle?, hasVideo?, route?, payload?}` | `null` |
 | `endCall` | `{callId}` | `null` |
@@ -467,6 +470,7 @@ For a capability specific to one super app or mini app (no package changes): sha
 | Origin policy | `packages/super_app_manager/lib/src/utils/bridge_origin_policy.dart` |
 | Offline bundles | `packages/super_app_manager/lib/src/offline/` |
 | Printable forms | `packages/super_app_forms/` (templates, engine, PDF, editor), `packages/super_app_manager/lib/src/forms/`, `lib/src/capabilities/handlers/print_form_handler.dart` |
+| Payments | `packages/super_app_payments/`, `tool/test_backends/payments_server/`; try with `PAYMENTS=1 tool/dev_mini_app.sh` |
 | Drafts / outbox / SSO / alarms | `packages/super_app_manager/lib/src/{drafts,outbox,auth,alarms}/`, `lib/src/capabilities/handlers/` |
 | Android core library desugaring | `packages/super_app_manager/android/host_desugaring.gradle` (apply from host `android/build.gradle.kts`) |
 | Home Screen shortcuts | `packages/super_app_manager/lib/src/shortcuts/`, `apps/super_app_mobile/lib/features/deep_links/shortcut_launch_gate.dart` |

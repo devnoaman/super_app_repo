@@ -716,6 +716,7 @@ IconData permissionIcon(String permission) {
     'outbox' => Icons.outbox_outlined,
     'auth' => Icons.person_outline,
     'alarm' => Icons.alarm_outlined,
+    'payment' => Icons.payments_outlined,
     'microphone' || 'mic' || 'audio' => Icons.mic_none,
     _ => Icons.apps_outlined,
   };

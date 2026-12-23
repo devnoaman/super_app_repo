@@ -11,9 +11,11 @@ import 'dart:convert';
 
 import 'package:url_launcher/url_launcher.dart';
 
+import 'demo_shop_api.dart';
 import 'events_api.dart';
 
 import 'package:super_app_manager/super_app_manager.dart';
+import 'package:super_app_payments/super_app_payments.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
@@ -462,6 +464,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               const SizedBox(height: 30),
               const _SignInCard(),
               const SizedBox(height: 16),
+              const _PaymentCard(),
+              const SizedBox(height: 16),
               const _AlarmCard(),
               const SizedBox(height: 16),
               const _FeedbackDraftCard(),
@@ -603,6 +607,117 @@ class _SignInCardState extends State<_SignInCard> {
                     return 'Signed out of Events';
                   }),
                   child: const Text('Sign out'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SelectableText(_status),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Demo: pay 1,000 IQD in either settlement mode. The shell shows the sheet
+/// and the gateway; the status line shows what this mini app's backend knows.
+class _PaymentCard extends StatefulWidget {
+  const _PaymentCard();
+
+  @override
+  State<_PaymentCard> createState() => _PaymentCardState();
+}
+
+class _PaymentCardState extends State<_PaymentCard> {
+  final _shell = ShellService.instance;
+  final _shop = DemoShopApi();
+
+  /// Unpaid orders by mode. Trying again uses the same order, so a payment
+  /// whose answer was lost can't be made twice.
+  final _open = <Settlement, String>{};
+  bool _busy = false;
+  String _status = 'Nothing paid yet';
+  StreamSubscription<String?>? _sessions;
+
+  @override
+  void initState() {
+    super.initState();
+    // An order belongs to the user who made it.
+    _sessions = _shell.sessionChanges.listen((_) => _open.clear());
+  }
+
+  Future<void> _pay(Settlement settlement) async {
+    setState(() {
+      _busy = true;
+      _status = 'Working...';
+    });
+    String status;
+    try {
+      final id = _open[settlement] ??= await _shop.createOrder(
+        settlement,
+        _shell.config.value?.userId ?? '',
+      );
+      final result = await _shell.requestPayment(id);
+      final order = await _shop.order(id);
+      if (order.status == 'paid') _open.remove(settlement);
+      status =
+          'Shell says: ${result.status.name}\n'
+          'Backend says: ${order.status}\n'
+          'Platform owes shop: ${order.platformOwesShop} IQD, '
+          'shop owes platform: ${order.shopOwesPlatform} IQD';
+    } on ShellException catch (e) {
+      // An expired order can't be paid any more; the next try makes a new one.
+      if (e.message == 'order_expired') _open.remove(settlement);
+      status = switch (e.code) {
+        ShellErrorCode.cancelled => 'Cancelled',
+        ShellErrorCode.unknownCapability =>
+          'This Super App has no payments. Run it with '
+              '--dart-define=PAYMENTS_URL=${DemoShopApi.baseUrl}',
+        _ => '${e.code}: ${e.message}',
+      };
+    } catch (e) {
+      status =
+          'Payments server unreachable at ${DemoShopApi.baseUrl}. Start it: '
+          'tool/test_backends/payments_server, npm start\n$e';
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _status = status;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _sessions?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Payment',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton(
+                  onPressed: _busy ? null : () => _pay(Settlement.direct),
+                  child: const Text('Pay the shop'),
+                ),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _pay(Settlement.platform),
+                  child: const Text('Pay the platform'),
                 ),
               ],
             ),

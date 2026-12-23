@@ -92,6 +92,7 @@ class HomeRepositoryImpl implements IHomeRepository {
         'auth',
         'alarm',
         'microphone',
+        'payment',
       ],
       authScopes: ['profile', 'phone'],
       offline: _devBundle(),

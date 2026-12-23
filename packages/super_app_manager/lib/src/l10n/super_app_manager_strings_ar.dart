@@ -48,6 +48,7 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
     'alarm' => 'التذكيرات',
     'microphone' => 'الميكروفون',
     'forms' => 'طباعة النماذج',
+    'payment' => 'المدفوعات',
     _ => permission,
   };
   @override
@@ -64,6 +65,7 @@ class SuperAppManagerStringsAr extends SuperAppManagerStrings {
     'alarm' => 'جدولة التنبيهات',
     'microphone' => 'استخدام الميكروفون للمكالمات',
     'forms' => 'تعبئة النماذج وطباعتها',
+    'payment' => 'طلب الدفع منك',
     _ => '',
   };
   @override
