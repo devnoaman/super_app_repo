@@ -651,6 +651,46 @@ SuperAppAuth.provider = MyIdpAuthProvider();   // implements SuperAppAuthProvide
 
 `packages/super_app_payments` lets a mini app ask the shell to pay an order its backend created: `await shell.requestPayment(paymentId)`. The host calls `SuperAppPayments.install(provider: ...)`. Whether the money goes to the merchant's own gateway account or to the platform's is a setting per merchant in the payments backend. See its [README](packages/super_app_payments/README.md) and the test backend in [`tool/test_backends/payments_server`](tool/test_backends/payments_server).
 
+### Sandbox accounts
+
+Shared test accounts that ZainCash and Qi publish in their own docs. No real money moves. Never add real credentials to this repo.
+
+Run with `PAYMENTS=zaincash`, `PAYMENTS=qicard` or `PAYMENTS=all` before `tool/dev_mini_app.sh`. `PAYMENTS=1` uses a fake gateway that needs no account.
+
+**ZainCash** ([source](https://docs.zaincash.iq), Test Credentials)
+
+| Merchant | |
+|---|---|
+| Base URL | `https://pg-api-uat.zaincash.iq` |
+| MSISDN | `9647829744545` |
+| Client ID | `758055f4a8044779a35f6ceb69f858b3` |
+| Client secret | `bibLCGTxVAig5To3OLLKPJQMlRR7Pefp` |
+
+| Customer wallet (PIN `1111`, OTP `111111`) | Our test on 23 Dec 2026 |
+|---|---|
+| `9647829744464` | Paid |
+| `9647829744474` | Not tried |
+| `9647829744432` | Failed with `ZC-7354` |
+| `9647802999569` | "Request Already In Progress" |
+
+Everyone shares these wallets, so try another when one fails.
+
+**QiCard** ([source](https://developers-gate.qi.iq/docs/api-auth/sandbox-test))
+
+| Merchant | |
+|---|---|
+| Base URL | `https://uat-sandbox-3ds-api.qi.iq` (API under `/api/v1`) |
+| Username | `paymentgatewaytest` |
+| Password | `WHaNFE5C3qlChqNbAzH4` |
+| Terminal ID (`X-Terminal-Id`) | `237984` |
+
+| Test card (3-D Secure code `123123`) | Number | Expiry | CVV |
+|---|---|---|---|
+| Web payments (what we use) | `5213720304238582` | `01/32` | `642` |
+| Mobile SDK payments | `5213720304238574` | `01/30` | `123` |
+
+The test server reads the merchant logins from `zaincash-uat.env` and `qicard-uat.env` in `tool/test_backends/payments_server`.
+
 ---
 
 ## 🚪 Sign-out
