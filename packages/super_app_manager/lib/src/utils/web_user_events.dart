@@ -72,6 +72,27 @@ class WebUserEvents {
     ),
   ]);
 
+  /// Tells the host when a Flutter web page has painted its first frame. The
+  /// engine sends `flutter-first-frame` itself, so mini apps that are already
+  /// published need no change.
+  static final firstFrame = UserScript(
+    injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+    source:
+        """
+window.addEventListener('flutter-first-frame', () => {
+  window.${EventsHandler.firstFrameDrawn} = true;
+  window.flutter_inappwebview?.callHandler?.('${EventsHandler.onFirstFrame}');
+}, { once: true });
+""",
+  );
+
+  /// `drawing` in a Flutter web page that has yet to paint, else `drawn`.
+  /// `_flutter` is what its bootstrap script defines; any other page is taken
+  /// as painted. Words, because iOS may answer a boolean with a number.
+  static const awaitsFirstFrame =
+      "typeof window._flutter === 'object' && "
+      "window.${EventsHandler.firstFrameDrawn} !== true ? 'drawing' : 'drawn'";
+
   /// Tracks whether the page is scrolled and tells the host only when that
   /// flips. Sources, most reliable first:
   /// 1. the page reporting its offset (`ShellScrollReporter` in Flutter web

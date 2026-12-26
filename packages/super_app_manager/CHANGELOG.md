@@ -5,6 +5,11 @@
   `MiniAppHostController.handshakeTimeout` (8 s) instead of staying on the
   "Preparing environment" cover. A warning names the app. Apps that still
   send an API key keep waiting for `verifyApiKey`.
+* A Flutter web mini app stays under the loading screen until it has painted
+  its first frame, not only until it calls the bridge: it used to be shown
+  empty in between. After `MiniAppHostController.firstFrameTimeout` (10 s) it
+  is shown anyway. Nothing to change in mini apps; other web pages are shown
+  as before.
 * Notification sounds: `SuperAppSounds` keeps the host's switch (mutes the host
   and every mini app) and one per mini app (mutes that app only). Mini apps
   read and set their own with `notificationSound()` / `setNotificationSound()`
