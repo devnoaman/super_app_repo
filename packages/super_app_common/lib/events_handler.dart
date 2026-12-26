@@ -56,6 +56,12 @@ class EventsHandler {
 
   /// Host handler called with `{deltaX, deltaY}` per frame while scrolling.
   static const String onScroll = "onScroll";
+
+  /// Host handler called once a Flutter web page has painted its first frame.
+  static const String onFirstFrame = "onFirstFrame";
+
+  /// Global the host sets to true at the same moment.
+  static const String firstFrameDrawn = "superAppFirstFrameDrawn";
   static const String handlerName = "flutter_inappwebview";
   static const String platformReady = "flutterInAppWebViewPlatformReady";
   static const String openCmera = "openCamera";

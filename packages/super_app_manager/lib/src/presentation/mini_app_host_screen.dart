@@ -562,7 +562,10 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
 
   void _onHostChanged() {
     _signalReady();
-    if (_host.value.status is! Verified || _launchDeliveredOnVerify) return;
+    // As soon as the bridge answers: the mini app may still be drawing its
+    // first frame under the loading screen.
+    final ready = _host.value.bridgeReady || _host.value.status is Verified;
+    if (!ready || _launchDeliveredOnVerify) return;
     _launchDeliveredOnVerify = true;
     unawaited(_deliverLaunchRouteUntilHandled());
   }
@@ -1082,6 +1085,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
                               ),
                             ),
                             ...WebUserEvents.all,
+                            WebUserEvents.firstFrame,
                             WebUserEvents.scrollTracking(
                               sendDeltas: widget.onPageScrolled != null,
                             ),
@@ -1137,9 +1141,23 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
                               );
                             }
 
+                            controller.addJavaScriptHandler(
+                              handlerName: EventsHandler.onFirstFrame,
+                              callback: (_) {
+                                // Not one from the page before a reload.
+                                if (identical(
+                                  controller,
+                                  _webViewController,
+                                )) {
+                                  _host.firstFrameDrawn();
+                                }
+                              },
+                            );
+
                             _host.initializeBridge(
                               controller,
                               () => _config,
+                              waitForFirstFrame: !_warm && !widget.background,
                             );
                             if (_warm) _resumeWarm(controller);
                           },
@@ -1211,7 +1229,10 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
                             // because those files are cached. Only the document
                             // failing should fail the mini app.
                             if (request.isForMainFrame == false) return;
-                            if (_host.value.status is Verified) return;
+                            if (_host.value.status is Verified ||
+                                _host.value.bridgeReady) {
+                              return;
+                            }
                             _host.loadFailed(error.description);
                           },
                           onReceivedHttpError: (controller, request, response) {
