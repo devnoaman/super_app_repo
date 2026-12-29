@@ -26,7 +26,8 @@ abstract final class SuperAppOffline {
   /// URL.
   ///
   /// A copy that does not start is left for the URL (see
-  /// `KeptCopyWatch.timeout`), and not used online again for a day.
+  /// `KeptCopyWatch.timeout`), and not used online again for a day once it is
+  /// known to be broken.
   static bool Function(MiniAppEntity miniApp, InstalledBundle kept)?
   openInstalled;
 

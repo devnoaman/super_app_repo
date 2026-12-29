@@ -228,7 +228,7 @@ SuperAppOffline.openInstalled = (miniApp, kept) =>
 | one the hook answers `false` for, or none | yes | `url`, installing the declared version in the background |
 | any, but the catalog declares no `offline` | yes | `url` |
 
-People then run the previous build once after each release, so the hook must turn down copies that no longer fit the mini app's servers. A copy that does not call the bridge within `KeptCopyWatch.timeout` (15 s on screen) or whose document fails is replaced by the `url`, and passed over online for a day. A reload decides again.
+People then run the previous build once after each release, so the hook must turn down copies that no longer fit the mini app's servers. A copy that does not call the bridge within `KeptCopyWatch.timeout` (15 s on screen, from when the WebView began loading it) or whose document fails is replaced by the `url`. It is passed over online for a day when its document failed, or when it was silent twice with no start in between: once can be a busy phone. A reload decides again.
 
 The allowed bridge origins are the `url` origin and the local bundle origin.
 

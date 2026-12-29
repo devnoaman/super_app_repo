@@ -3,7 +3,8 @@
 * `SuperAppOffline.openInstalled`: a host can let online opens start from the
   offline bundle already on the phone, while a newer one installs behind it.
   Off by default. A copy that does not start is replaced by the mini app's
-  `url`, and passed over online for a day.
+  `url`; one that is broken, or silent twice in a row, is passed over online
+  for a day.
 * An offline page no longer sends its requests for Google's fonts to a file
   the host does not have.
 * A page that loads but never calls the shell bridge (a mini app built

@@ -141,6 +141,28 @@ void main() {
       expect((await SuperAppOffline.prepare(app('1')))?.bundle.version, '1');
     });
 
+    test('a copy that was silent once is tried again, twice is broken', () async {
+      final installed = await SuperAppOffline.install(app('1'));
+      final store = SuperAppOffline.store;
+
+      await store.markSilent(installed!);
+      expect((await SuperAppOffline.prepare(app('1')))?.bundle.version, '1');
+
+      await store.markSilent(installed);
+      expect(await SuperAppOffline.prepare(app('1')), isNull);
+    });
+
+    test('a copy that starts in between is never broken', () async {
+      final installed = await SuperAppOffline.install(app('1'));
+      final store = SuperAppOffline.store;
+
+      for (var i = 0; i < 3; i++) {
+        await store.markSilent(installed!);
+        await store.markStarted(installed);
+      }
+      expect((await SuperAppOffline.prepare(app('1')))?.bundle.version, '1');
+    });
+
     test('a newer copy is not passed over for the broken one', () async {
       final installed = await SuperAppOffline.install(app('1'));
       await SuperAppOffline.store.markBroken(installed!);
@@ -180,7 +202,9 @@ void main() {
     testWidgets('speaks once the page was silent for the whole time', (
       tester,
     ) async {
-      watch.start();
+      watch
+        ..arm()
+        ..loadStarted();
 
       await tester.pump(KeptCopyWatch.timeout - second);
       expect(silent, 0);
@@ -188,15 +212,69 @@ void main() {
       expect(silent, 1);
       await tester.pump(KeptCopyWatch.timeout * 3);
       expect(silent, 1);
+      watch.stop();
+    });
+
+    testWidgets('a phone that is slow to begin loading loses no time', (
+      tester,
+    ) async {
+      watch.arm();
+      await tester.pump(KeptCopyWatch.timeout * 4);
+      expect(silent, 0);
+
+      watch.loadStarted();
+      await tester.pump(KeptCopyWatch.timeout - second);
+      expect(silent, 0);
+      await tester.pump(second);
+      expect(silent, 1);
+      watch.stop();
+    });
+
+    // The real clock: a test's own clock never misses a second.
+    test('time in which the app got no turn does not count', () async {
+      final before = KeptCopyWatch.timeout;
+      KeptCopyWatch.timeout = second * 3;
+      addTearDown(() => KeptCopyWatch.timeout = before);
+      watch
+        ..arm()
+        ..loadStarted();
+
+      // The app is held up for longer than the whole wait.
+      sleep(second * 4);
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      expect(silent, 0);
+      await Future<void>.delayed(second * 3);
+      expect(silent, 1);
+      watch.stop();
+    });
+
+    testWidgets('a page that keeps reloading itself is not given more', (
+      tester,
+    ) async {
+      watch
+        ..arm()
+        ..loadStarted();
+      for (var i = 1; i < KeptCopyWatch.timeout.inSeconds; i++) {
+        await tester.pump(second);
+        watch.loadStarted();
+      }
+      expect(silent, 0);
+      await tester.pump(second);
+      expect(silent, 1);
+      watch.stop();
     });
 
     testWidgets('says nothing about a page that started', (tester) async {
-      watch.start();
+      watch
+        ..arm()
+        ..loadStarted();
       await tester.pump(second);
       watch
         ..stop()
-        // The app comes back to a page that has long started.
-        ..resume();
+        // The app comes back to a page that has long started, and the page
+        // goes somewhere.
+        ..resume()
+        ..loadStarted();
 
       await tester.pump(KeptCopyWatch.timeout * 3);
       expect(silent, 0);
@@ -205,7 +283,9 @@ void main() {
     testWidgets('does not count the time the app is off screen', (
       tester,
     ) async {
-      watch.start();
+      watch
+        ..arm()
+        ..loadStarted();
       await tester.pump(second * 5);
       watch.pause();
       await tester.pump(const Duration(minutes: 10));
@@ -216,6 +296,23 @@ void main() {
       expect(silent, 0);
       await tester.pump(second);
       expect(silent, 1);
+      watch.stop();
+    });
+
+    testWidgets('loading that began off screen waits for the app', (
+      tester,
+    ) async {
+      watch
+        ..arm()
+        ..pause()
+        ..loadStarted();
+      await tester.pump(KeptCopyWatch.timeout * 3);
+      expect(silent, 0);
+
+      watch.resume();
+      await tester.pump(KeptCopyWatch.timeout);
+      expect(silent, 1);
+      watch.stop();
     });
   });
 }

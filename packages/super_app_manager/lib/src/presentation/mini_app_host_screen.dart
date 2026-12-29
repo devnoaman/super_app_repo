@@ -235,8 +235,11 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
   /// Opened from the copy on the phone although there is internet
   /// ([SuperAppOffline.openInstalled]), so the URL is there to fall back on.
   bool _keptWhileOnline = false;
+
+  /// The copy on the phone has started, and the store knows.
+  bool _startNoted = false;
   late final _keptWatch = KeptCopyWatch(
-    onSilent: () => unawaited(_leaveKeptCopy('no bridge call')),
+    onSilent: () => unawaited(_leaveKeptCopy()),
   );
 
   /// Lets the WebView outlive this screen (see [SuperAppKeepAlive]); null
@@ -319,15 +322,17 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
       _applyLaunch(server);
     });
     // Off screen a page may be held back by the browser.
-    if (_keptWhileOnline && !widget.background) _keptWatch.start();
+    if (_keptWhileOnline && !widget.background) _keptWatch.arm();
   }
 
-  /// The copy on the phone does not start: opens the mini app from its URL,
-  /// and online from there until a newer copy is in or a day has passed.
-  /// Without internet the copy is all there is, so it is left alone.
+  /// The copy on the phone does not start: opens the mini app from its URL.
+  /// With an [error] the copy is broken; without one nothing was heard from
+  /// it, which counts the second time in a row. A broken one is passed over
+  /// online until a newer copy is in or a day has passed. Without internet the
+  /// copy is all there is, so it is left alone.
   ///
   /// True when the page was replaced.
-  Future<bool> _leaveKeptCopy(String reason) async {
+  Future<bool> _leaveKeptCopy({String? error}) async {
     final server = _bundleServer;
     if (server == null || !_keptWhileOnline) return false;
     if (!await SuperAppConnectivity.check()) return false;
@@ -339,9 +344,14 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     BridgeDebugger.logError(
       widget.miniApp.name,
       'the copy on the phone did not start',
-      '${server.bundle.version}: $reason',
+      '${server.bundle.version}: ${error ?? 'no bridge call'}',
     );
-    unawaited(SuperAppOffline.store.markBroken(server.bundle));
+    final store = SuperAppOffline.store;
+    unawaited(
+      error == null
+          ? store.markSilent(server.bundle)
+          : store.markBroken(server.bundle),
+    );
     _keptWatch.stop();
     _keptWhileOnline = false;
     _bundleFetchScript = null;
@@ -621,6 +631,11 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
     if (_host.value.bridgeReady || _host.value.status is! Loading) {
       _keptWatch.stop();
     }
+    final server = _bundleServer;
+    if (_host.value.bridgeReady && server != null && !_startNoted) {
+      _startNoted = true;
+      unawaited(SuperAppOffline.store.markStarted(server.bundle));
+    }
     // As soon as the bridge answers: the mini app may still be drawing its
     // first frame under the loading screen.
     final ready = _host.value.bridgeReady || _host.value.status is Verified;
@@ -863,6 +878,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
         SuperAppOffline.openInstalled != null &&
         widget.miniApp.meetsRequiredVersion;
     _keptWatch.stop();
+    if (again) _keptWhileOnline = false;
     if (again) _launchResolved = false;
     _openFresh();
     if (again) unawaited(_resolveLaunch());
@@ -870,6 +886,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
 
   /// A new WebView in place of the one there.
   void _openFresh() {
+    _startNoted = false;
     _warm = false;
     _initialLoadDone = false;
     _shown = false;
@@ -1280,6 +1297,9 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
                           },
                           onLoadStart: (controller, url) {
                             if (_warm) return;
+                            if (epoch == _webViewEpoch) {
+                              _keptWatch.loadStarted();
+                            }
                             _setScrolled(false);
                             BridgeDebugger.logLoad(
                               widget.miniApp.name,
@@ -1313,7 +1333,7 @@ class _MiniAppHostScreenState extends State<MiniAppHostScreen>
                             }
                             // Not from the page before a reload.
                             if (epoch != _webViewEpoch) return;
-                            if (await _leaveKeptCopy(error.description)) {
+                            if (await _leaveKeptCopy(error: error.description)) {
                               return;
                             }
                             if (epoch != _webViewEpoch ||

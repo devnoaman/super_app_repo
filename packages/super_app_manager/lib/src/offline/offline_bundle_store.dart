@@ -56,6 +56,7 @@ class OfflineBundleStore {
 
   static const _marker = '.complete';
   static const _brokenMarker = '.broken';
+  static const _silentMarker = '.silent';
 
   /// How long a copy that did not start is passed over while online. Not for
   /// good: the phone may only have been too slow that once.
@@ -134,7 +135,26 @@ class OfflineBundleStore {
     return newest;
   }
 
-  /// Notes that [bundle] was opened and did not start.
+  /// Notes that [bundle] was opened and nothing was heard from it. That can
+  /// be a phone that was too busy just then, so it is broken only when it
+  /// happens twice with no start in between ([markStarted]).
+  Future<void> markSilent(InstalledBundle bundle) async {
+    final file = File(p.join(bundle.directory.path, _silentMarker));
+    try {
+      if (await file.exists()) return await markBroken(bundle);
+      await file.writeAsString('', flush: true);
+    } on FileSystemException {
+      // Removed meanwhile, or no room: it is only tried again.
+    }
+  }
+
+  /// Notes that [bundle] started: it is a good copy.
+  Future<void> markStarted(InstalledBundle bundle) async {
+    final file = File(p.join(bundle.directory.path, _silentMarker));
+    if (await file.exists()) await _deleteQuietly(file);
+  }
+
+  /// Notes that [bundle] cannot start.
   Future<void> markBroken(InstalledBundle bundle) async {
     try {
       await File(
@@ -145,7 +165,7 @@ class OfflineBundleStore {
     }
   }
 
-  /// Whether [bundle] did not start within the last [brokenFor].
+  /// Whether [bundle] was found broken within the last [brokenFor].
   Future<bool> isBroken(InstalledBundle bundle) async {
     final file = File(p.join(bundle.directory.path, _brokenMarker));
     try {
