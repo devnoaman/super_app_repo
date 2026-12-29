@@ -535,10 +535,11 @@ What the host does when the mini app opens:
 
 | Installed bundle | Online | Loads from |
 |---|---|---|
-| the declared `version` | either | disk |
-| older version / none | yes | the mini app's `url`, installing the bundle in the background for next time |
-| older version | no | disk (the older version) |
-| none | no | the `url` (fails → the usual error screen) |
+| any | yes | the mini app's `url`; a missing or older bundle is installed in the background for next time |
+| any | no | disk (the newest installed version) |
+| none | no | nothing (the usual error screen) |
+
+To open online from disk too, set `SuperAppOffline.openInstalled`: it is asked about the installed copy, and answers whether that copy may still run against today's servers. The mini app then starts with no download, the newer version is installed behind it, and a copy that does not start is replaced by the `url`. Details: [`docs/MINI_APP_AI_CONTEXT.md`](docs/MINI_APP_AI_CONTEXT.md#5-which-source-the-host-loads).
 
 Call `SuperAppOffline.preload(catalog)` after fetching the catalog so mini apps work offline before their first launch.
 

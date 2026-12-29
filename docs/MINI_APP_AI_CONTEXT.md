@@ -211,10 +211,24 @@ Pushes that arrive before a function is defined are dropped (`typeof fn === 'fun
 
 | Installed bundle | Online | Loads from |
 |---|---|---|
-| the declared `offline.version` | either | disk |
-| older version or none | yes | `url`, installing the bundle in the background for next time |
-| older version | no | disk (the older version) |
-| none | no | `url` (fails → error screen) |
+| any | yes | `url`; a missing or older bundle is installed in the background for next time |
+| any | no | disk (the newest installed version) |
+| none | no | nothing (error screen) |
+
+A host can also start online opens from the installed bundle, with no download to wait for, by setting `SuperAppOffline.openInstalled` (null by default):
+
+```dart
+SuperAppOffline.openInstalled = (miniApp, kept) =>
+    kept.version == miniApp.offline!.version || stillFits(kept.version);
+```
+
+| Installed bundle | Online, with the hook | Loads from |
+|---|---|---|
+| any the hook answers `true` for | yes | disk; a newer declared version is installed behind it, for next time |
+| one the hook answers `false` for, or none | yes | `url`, installing the declared version in the background |
+| any, but the catalog declares no `offline` | yes | `url` |
+
+People then run the previous build once after each release, so the hook must turn down copies that no longer fit the mini app's servers. A copy that does not call the bridge within `KeptCopyWatch.timeout` (15 s on screen) or whose document fails is replaced by the `url`, and passed over online for a day. A reload decides again.
 
 The allowed bridge origins are the `url` origin and the local bundle origin.
 
