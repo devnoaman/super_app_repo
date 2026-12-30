@@ -257,7 +257,11 @@ void main() {
     late Completer<PaymentResult> answer;
     late bool closed;
 
-    Future<void> show(WidgetTester tester, {PaymentOrder? order}) async {
+    Future<void> show(
+      WidgetTester tester, {
+      PaymentOrder? order,
+      PaymentColors colors = const PaymentColors(),
+    }) async {
       methods = [];
       closed = false;
       answer = Completer();
@@ -274,6 +278,7 @@ void main() {
             },
           ),
           strings: const PaymentStrings(),
+          colors: colors,
         ).then((_) => closed = true),
       );
       await tester.pumpAndSettle();
@@ -343,6 +348,54 @@ void main() {
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(closed, isTrue);
+    });
+
+    ButtonStyle payButton(WidgetTester tester) =>
+        tester.widget<FilledButton>(find.byType(FilledButton)).style!;
+
+    testWidgets('pays with the host’s colours, on every step', (tester) async {
+      const green = Color(0xFF4ADE9C);
+      const ink = Color(0xFF10130F);
+      const words = Color(0xFF0B7A45);
+      await show(
+        tester,
+        colors: const PaymentColors(
+          button: green,
+          onButton: ink,
+          accent: words,
+        ),
+      );
+      void isGreen() {
+        final style = payButton(tester);
+        expect(style.backgroundColor!.resolve({}), green);
+        expect(style.foregroundColor!.resolve({}), ink);
+      }
+
+      isGreen();
+      expect(tester.widget<Icon>(find.byIcon(Icons.check_circle)).color, words);
+      await tester.tap(find.text('Pay 10,000 IQD'));
+      await step(tester);
+      final busy = payButton(tester);
+      expect(busy.foregroundColor!.resolve({WidgetState.disabled}), ink);
+      await finish(tester, PaymentResultStatus.failed);
+      isGreen();
+    });
+
+    testWidgets('without colours it stays the shell’s blue', (tester) async {
+      await show(tester);
+      final style = payButton(tester);
+      expect(style.backgroundColor!.resolve({}), ShellColor.confirm);
+      expect(style.foregroundColor!.resolve({}), Colors.white);
+    });
+
+    testWidgets('a screen reader hears the way out once', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester);
+      await tester.tap(find.text('Pay 10,000 IQD'));
+      await step(tester);
+      await finish(tester, PaymentResultStatus.failed);
+      expect(tester.getSemantics(find.text('Close')).label, 'Close');
+      semantics.dispose();
     });
 
     testWidgets('fits a small screen with large text', (tester) async {

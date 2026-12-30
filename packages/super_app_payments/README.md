@@ -85,7 +85,7 @@ The sheet stays open for the whole payment: choose and confirm, wait, then the
 result with "Try again" when it failed. It can't be closed while a payment runs.
 
 `prompt:` replaces the sheet (call `details.pay(method)` from yours), `openPage:` the gateway page, and `strings:`
-adds a language. For another backend, implement `SuperAppPaymentProvider`.
+adds a language. `colors:` puts your own colour on the button that pays, in place of the shell's blue. For another backend, implement `SuperAppPaymentProvider`.
 `FakePaymentProvider([...orders])` needs no server.
 
 A bank or wallet app link opens outside the app, so the user comes back

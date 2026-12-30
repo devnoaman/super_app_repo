@@ -217,6 +217,9 @@ class HostButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: label,
+      onTap: enabled ? onPressed : null,
+      // The words below would be read out a second time.
+      excludeSemantics: true,
       child: GestureDetector(
         onTap: enabled ? onPressed : null,
         behavior: HitTestBehavior.opaque,

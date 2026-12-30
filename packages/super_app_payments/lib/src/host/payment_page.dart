@@ -6,12 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:super_app_manager/super_app_manager.dart'
     show
         HostDialogCard,
-        ShellColor,
         ShellSplitBar,
         SuperAppHost,
         showHostDialog;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'payment_colors.dart';
 import 'payment_strings.dart';
 
 enum PaymentNavigation {
@@ -72,6 +72,7 @@ Future<void> openPaymentPage(
   required Uri page,
   required Uri returnUrl,
   required PaymentStrings strings,
+  PaymentColors colors = const PaymentColors(),
 }) {
   if (decidePaymentNavigation(page, returnUrl) != PaymentNavigation.allow) {
     throw ArgumentError.value(page.scheme, 'page', 'Not a secure page');
@@ -79,8 +80,12 @@ Future<void> openPaymentPage(
   return Navigator.of(context).push<void>(
     MaterialPageRoute(
       fullscreenDialog: true,
-      builder: (_) =>
-          _PaymentPage(page: page, returnUrl: returnUrl, strings: strings),
+      builder: (_) => _PaymentPage(
+        page: page,
+        returnUrl: returnUrl,
+        strings: strings,
+        colors: colors,
+      ),
     ),
   );
 }
@@ -92,11 +97,13 @@ class _PaymentPage extends StatefulWidget {
     required this.page,
     required this.returnUrl,
     required this.strings,
+    required this.colors,
   });
 
   final Uri page;
   final Uri returnUrl;
   final PaymentStrings strings;
+  final PaymentColors colors;
 
   @override
   State<_PaymentPage> createState() => _PaymentPageState();
@@ -131,7 +138,7 @@ class _PaymentPageState extends State<_PaymentPage> {
             LinearProgressIndicator(
               value: _progress,
               minHeight: 4,
-              color: ShellColor.confirm,
+              color: widget.colors.accent,
             ),
           Expanded(
             child: InAppWebView(

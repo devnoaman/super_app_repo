@@ -7,6 +7,7 @@ import 'package:super_app_common/super_app_common.dart';
 import 'package:super_app_manager/super_app_manager.dart';
 
 import '../contract/payment_contract.dart';
+import 'payment_colors.dart';
 import 'payment_provider.dart';
 import 'payment_strings.dart';
 import 'super_app_payments.dart';
@@ -29,18 +30,25 @@ Future<void> showPaymentSheet(
   BuildContext context, {
   required PaymentDetails details,
   required PaymentStrings strings,
+  PaymentColors colors = const PaymentColors(),
 }) => showHostSheet<void>(
   context: context,
-  builder: (_) => _PaymentSheet(details: details, strings: strings),
+  builder: (_) =>
+      _PaymentSheet(details: details, strings: strings, colors: colors),
 );
 
 enum _Step { confirm, processing, paid, pending, failed, error }
 
 class _PaymentSheet extends StatefulWidget {
-  const _PaymentSheet({required this.details, required this.strings});
+  const _PaymentSheet({
+    required this.details,
+    required this.strings,
+    required this.colors,
+  });
 
   final PaymentDetails details;
   final PaymentStrings strings;
+  final PaymentColors colors;
 
   @override
   State<_PaymentSheet> createState() => _PaymentSheetState();
@@ -53,6 +61,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
 
   PaymentOrder get _order => widget.details.order;
   PaymentStrings get _strings => widget.strings;
+  PaymentColors get _colors => widget.colors;
   bool get _busy => _step == _Step.processing;
 
   Future<void> _pay() async {
@@ -164,7 +173,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             ),
             const SizedBox(height: 24),
             if (note != null) ...[
-              _Note(text: note),
+              _Note(text: note, accent: _colors.accent),
               const SizedBox(height: 16),
             ],
             Text(
@@ -176,6 +185,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           ]),
           const SizedBox(height: 20),
           _PrimaryButton(
+            colors: _colors,
             label: _busy
                 ? _strings.processing
                 : _strings.pay(formatPaymentAmount(_order, _strings)),
@@ -250,6 +260,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                 : () => setState(() => _method = method),
             selectable: _order.methods.length > 1,
             muted: muted,
+            accent: _colors.accent,
           ),
         ],
       ],
@@ -331,6 +342,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           ]),
           const SizedBox(height: 24),
           _PrimaryButton(
+            colors: _colors,
             label: canRetry ? _strings.tryAgain : _strings.done,
             // Back to the order, to pick another method before paying.
             onPressed: canRetry
@@ -391,21 +403,22 @@ class _Amount extends StatelessWidget {
 }
 
 class _Note extends StatelessWidget {
-  const _Note({required this.text});
+  const _Note({required this.text, required this.accent});
 
   final String text;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: ShellColor.confirm.withValues(alpha: 0.1),
+      color: accent.withValues(alpha: 0.1),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Padding(
       padding: const EdgeInsets.all(12),
       child: Row(
         children: [
-          const Icon(Icons.info_outline, size: 22, color: ShellColor.confirm),
+          Icon(Icons.info_outline, size: 22, color: accent),
           const SizedBox(width: 12),
           Expanded(
             child: Text(text, style: const TextStyle(fontSize: 14, height: 1.4)),
@@ -422,6 +435,7 @@ class _MethodRow extends StatelessWidget {
     required this.selected,
     required this.selectable,
     required this.muted,
+    required this.accent,
     required this.onTap,
   });
 
@@ -429,6 +443,7 @@ class _MethodRow extends StatelessWidget {
   final bool selected;
   final bool selectable;
   final Color muted;
+  final Color accent;
   final VoidCallback? onTap;
 
   @override
@@ -462,7 +477,7 @@ class _MethodRow extends StatelessWidget {
                 Icon(
                   selected ? Icons.check_circle : Icons.circle_outlined,
                   size: 22,
-                  color: selected ? ShellColor.confirm : muted,
+                  color: selected ? accent : muted,
                 ),
               ],
             ],
@@ -475,11 +490,13 @@ class _MethodRow extends StatelessWidget {
 
 class _PrimaryButton extends StatelessWidget {
   const _PrimaryButton({
+    required this.colors,
     required this.label,
     required this.onPressed,
     this.busy = false,
   });
 
+  final PaymentColors colors;
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
@@ -489,10 +506,10 @@ class _PrimaryButton extends StatelessWidget {
     onPressed: onPressed,
     style: FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(52),
-      backgroundColor: ShellColor.confirm,
-      foregroundColor: Colors.white,
-      disabledBackgroundColor: ShellColor.confirm.withValues(alpha: 0.7),
-      disabledForegroundColor: Colors.white,
+      backgroundColor: colors.button,
+      foregroundColor: colors.onButton,
+      disabledBackgroundColor: colors.button.withValues(alpha: 0.7),
+      disabledForegroundColor: colors.onButton,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
     ),
@@ -500,11 +517,11 @@ class _PrimaryButton extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (busy) ...[
-          const SizedBox.square(
+          SizedBox.square(
             dimension: 18,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: Colors.white,
+              color: colors.onButton,
             ),
           ),
           const SizedBox(width: 12),

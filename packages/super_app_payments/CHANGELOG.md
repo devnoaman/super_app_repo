@@ -1,3 +1,9 @@
+## Unreleased
+
+* `SuperAppPayments.install(colors: ...)`: the host's colours (`PaymentColors`)
+  for the sheet and the progress line over the gateway's page. Without it they
+  stay the shell's blue.
+
 ## 0.0.1
 
 * `shell.requestPayment(paymentId)` for mini apps (`payment` permission).

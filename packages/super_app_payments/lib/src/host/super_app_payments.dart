@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:super_app_manager/super_app_manager.dart';
 
 import '../contract/payment_contract.dart';
+import 'payment_colors.dart';
 import 'payment_page.dart';
 import 'payment_provider.dart';
 import 'payment_sheet.dart';
@@ -56,6 +57,10 @@ abstract final class SuperAppPayments {
 
     /// Languages to add or change, by language code.
     Map<String, PaymentStrings> strings = const {},
+
+    /// The host's colours, for the theme it is in as the sheet opens. The
+    /// shell's blue when left out.
+    PaymentColors Function(BuildContext context)? colors,
     CapabilityRegistry? registry,
   }) {
     (registry ?? CapabilityRegistry.instance).register(
@@ -67,6 +72,7 @@ abstract final class SuperAppPayments {
               context,
               details: details,
               strings: paymentStringsOf(context, strings),
+              colors: colors?.call(context) ?? const PaymentColors(),
             ),
         openPage:
             openPage ??
@@ -75,6 +81,7 @@ abstract final class SuperAppPayments {
               page: page,
               returnUrl: returnUrl,
               strings: paymentStringsOf(context, strings),
+              colors: colors?.call(context) ?? const PaymentColors(),
             ),
       ),
     );

@@ -1,5 +1,6 @@
 ## Unreleased
 
+* `HostButton`: a screen reader says its label once, not twice.
 * The location picker uses OpenStreetMap (`flutter_map`) instead of Google
   Maps. Remove the Maps key and `GMSServices` from your host. `SuperAppMap`
   sets the tile server, user agent and credit.
