@@ -55,6 +55,12 @@ class OfflineBundleStore {
   final _installing = <String, Future<InstalledBundle>>{};
 
   static const _marker = '.complete';
+  static const _brokenMarker = '.broken';
+  static const _silentMarker = '.silent';
+
+  /// How long a copy that did not start is passed over while online. Not for
+  /// good: the phone may only have been too slow that once.
+  static const brokenFor = Duration(days: 1);
 
   static Future<Directory> _defaultRoot() async => Directory(
     p.join((await getApplicationSupportDirectory()).path, 'mini_apps'),
@@ -127,6 +133,49 @@ class OfflineBundleStore {
       }
     }
     return newest;
+  }
+
+  /// Notes that [bundle] was opened and nothing was heard from it. That can
+  /// be a phone that was too busy just then, so it is broken only when it
+  /// happens twice with no start in between ([markStarted]).
+  Future<void> markSilent(InstalledBundle bundle) async {
+    final file = File(p.join(bundle.directory.path, _silentMarker));
+    try {
+      if (await file.exists()) return await markBroken(bundle);
+      await file.writeAsString('', flush: true);
+    } on FileSystemException {
+      // Removed meanwhile, or no room: it is only tried again.
+    }
+  }
+
+  /// Notes that [bundle] started: it is a good copy.
+  Future<void> markStarted(InstalledBundle bundle) async {
+    final file = File(p.join(bundle.directory.path, _silentMarker));
+    if (await file.exists()) await _deleteQuietly(file);
+  }
+
+  /// Notes that [bundle] cannot start.
+  Future<void> markBroken(InstalledBundle bundle) async {
+    try {
+      await File(
+        p.join(bundle.directory.path, _brokenMarker),
+      ).writeAsString(DateTime.now().toIso8601String(), flush: true);
+    } on FileSystemException {
+      // Removed meanwhile, or no room: it is only tried again.
+    }
+  }
+
+  /// Whether [bundle] was found broken within the last [brokenFor].
+  Future<bool> isBroken(InstalledBundle bundle) async {
+    final file = File(p.join(bundle.directory.path, _brokenMarker));
+    try {
+      final at = DateTime.tryParse(await file.readAsString());
+      if (at == null) return false;
+      // The phone's clock may have been set back since.
+      return DateTime.now().difference(at).abs() < brokenFor;
+    } on FileSystemException {
+      return false;
+    }
   }
 
   /// Installs [bundle] unless it is already installed. Concurrent calls for
